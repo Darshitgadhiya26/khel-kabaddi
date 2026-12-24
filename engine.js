@@ -18,8 +18,16 @@ const MOVE={
  back :{d:.6, a0:.14,a1:.38,reach:1.6,cost:4,mv:.6,behind:1},
  jump :{d:.74,i0:.05,i1:.62,iv:{ankle:1},cost:6,spd:5.2},
  dubki:{d:.76,i0:.05,i1:.64,iv:{block:1,chain:1},cost:6,spd:4.3},
- dodge:{d:.36,i0:0,i1:.32,iv:{dash:1,wall:1},cost:4,spd:6.6}
+ dodge:{d:.36,i0:0,i1:.32,iv:{dash:1,wall:1},cost:4,spd:6.6},
+ /* three advanced touches. Each one comes from a plain button when the moment is right: see pick()
+    run  = Touch at a sprint: he keeps his speed and reaches out to either side, but only while he is really running
+    tip  = Kick at a man just out of range: the longest reach there is, slow, off one leg. A man already backing off gets away
+    frog = Jump at a crouched man: over his back, tagging him on the way. Anybody standing up into it takes him in the air */
+ run  :{d:.5, a0:.1, a1:.38,reach:1.36,side:1.8,cost:3,keep:1,min:2.7},
+ tip  :{d:.78,a0:.24,a1:.5, reach:2.12,wide:.5,cost:5,mv:1.5,flee:2.5},
+ frog :{d:.88,i0:.08,i1:.66,iv:{ankle:1,snap:1},over:1,cost:9,spd:4.5}
 };
+const PLAIN={run:'hand',tip:'kick',frog:'jump'};
 MOVE.jump.iv.snap=1;MOVE.dubki.iv.net=1;
 /* star moves: one per team, ready when the star meter is full. as = the plain move it is built on */
 const ALL={ankle:1,block:1,chain:1,dash:1,net:1,wall:1,snap:1};
@@ -52,13 +60,17 @@ const HOLD={
 const as=n=>(HOLD[n]||MOVE[n]||{}).as||n;
 /* wind = how long a defender shows his move, haz = how often they attack, grip = how hard their hold is to break,
    run = how fast they cover, duo = chance a second man strikes as you land, fake = chance of a feint,
-   more = chance a raider stays for another tag, best = how often they send their best raider, hint = when the call shows (0 at once, 1 or more never) */
+   more = chance a raider stays for another tag, tech = how often raiders try an advanced touch,
+   lead = how many seconds ahead defenders read a run, team = how closely they work together, read = how often they see a move coming,
+   learn = how much they use what you did in earlier raids, best = how often they send their best raider, hint = when the call shows (0 at once, 1 or more never) */
 const LEVEL=[
- {name:'Easy',        wind:1.4, haz:.42,react:.28,right:.6, taps:3.0,gap:1.6,lunge:[1.8,3.2],spd:.91,grip:.8, run:.94,duo:0,  fake:0,  more:0,  bonus:.3,best:.45,mates:.5, hint:0},
- {name:'Medium',      wind:1.02,haz:1.26,react:.64,right:.83,taps:6,gap:.82,lunge:[1.05,2.1],spd:1.05,grip:1.17,run:1.02,duo:.14,fake:0,  more:.06,bonus:.4,best:.55,mates:.4, hint:0},
- {name:'Hard',        wind:.8,  haz:1.7,react:.84,right:.93,taps:8.4,gap:.46,lunge:[.7,1.5], spd:1.13,grip:1.45,run:1.12,duo:.45,fake:.1, more:.14,bonus:.6,best:.7,mates:.28,hint:.45},
- {name:'Extreme hard',wind:.64, haz:2.5,react:.97,right:.98,taps:11,gap:.26, lunge:[.45,1],  spd:1.22,grip:1.8, run:1.2,duo:.75,fake:.18,more:.2, bonus:.75,best:.82,mates:.2,hint:9}
+ {name:'Easy',        wind:1.4, haz:.42,react:.28,right:.6, taps:3.0,gap:1.6,lunge:[1.8,3.2],spd:.91,grip:.8, run:.94,duo:0,  fake:0,  more:0,  bonus:.3,best:.45,mates:.5, tech:.08,lead:0,team:.1, read:.05,learn:0,hint:0},
+ {name:'Medium',      wind:1.02,haz:1.46,react:.64,right:.83,taps:6,gap:.82,lunge:[1.05,2.1],spd:1.05,grip:1.24,run:1.02,duo:.14,fake:0,  more:.06,bonus:.4,best:.55,mates:.4, tech:.25,lead:.1,team:.4, read:.22,learn:.3,hint:0},
+ {name:'Hard',        wind:.8,  haz:2.5,react:.84,right:.93,taps:8.4,gap:.46,lunge:[.62,1.36],spd:1.15,grip:1.58,run:1.12,duo:.52,fake:.1, more:.14,bonus:.6,best:.7,mates:.28,tech:.45,lead:.18,team:.7,read:.45,learn:.65,hint:.45},
+ {name:'Extreme hard',wind:.64, haz:3.9,react:.97,right:.98,taps:11,gap:.26, lunge:[.45,1],  spd:1.22,grip:2,   run:1.2,duo:.84,fake:.18,more:.2, bonus:.75,best:.82,mates:.2,tech:.65,lead:.26,team:1,read:.7,learn:1,hint:9}
 ];
+/* your own team-mates defend the same way at every level */
+const MATE={lead:.1,team:.45,read:.2,learn:.3};
 /* Every player has four ratings: skill (skl when raiding, dfn when defending), speed (spd), agility (agi) and strength (pow).
    They run from about .4 to 1.2 in here and are shown as 1 to 99. */
 const TOP=1.19,show=x=>cl(Math.round(30+x*58),1,99),craft=p=>p.role==='raider'?p.skl:p.role==='allround'?(p.skl+p.dfn)/2:p.dfn;
@@ -67,22 +79,23 @@ const four=p=>[craft(p),p.spd,p.agi,p.pow],raidR=p=>p.skl*.4+p.spd*.2+p.agi*.2+p
 const esc=p=>cl((p.pow*.5+p.skl*.32+p.agi*.18-.58)/.34,0,1),grade=e=>e>=.7?0:e>=.45?1:e>=.22?2:3;
 
 /* a man and his match record. He keeps these when he is swapped for someone on the bench */
-const MAN=['name','num','role','star','sn','sq','base','skl','dfn','spd','agi','pow','fit','use','raidPts','tackPts','raids','tacks'];
-const man=b=>{const g={skl:b.skl,dfn:b.dfn??b.pow,spd:b.spd,agi:b.agi??b.spd,pow:b.pow};return{name:b.name,num:b.num,role:b.role,star:b.star||null,sn:b.sn||'',sq:b.i??0,base:g,...g,fit:1,use:[0,0,0,0],raidPts:0,tackPts:0,raids:0,tacks:0}};
-/* tired legs: a man at zero energy plays at 84% of his ratings */
-const tire=p=>{const f=.84+.16*p.fit;for(const k in p.base)p[k]=p.base[k]*f};
+const MAN=['name','num','role','star','sn','sq','base','skl','dfn','spd','agi','pow','fit','cf','bad','pid','use','raidPts','tackPts','raids','tacks'];
+const man=b=>{const g={skl:b.skl,dfn:b.dfn??b.pow,spd:b.spd,agi:b.agi??b.spd,pow:b.pow};return{name:b.name,num:b.num,role:b.role,star:b.star||null,sn:b.sn||'',sq:b.i??0,base:g,...g,fit:1,cf:b.cf||0,bad:0,pid:b.pid??'',use:[0,0,0,0],raidPts:0,tackPts:0,raids:0,tacks:0}};
+/* tired legs: a man at zero energy plays at 84% of his ratings. Confidence (-1 to 1) is worth up to 4% either way */
+const tire=p=>{const f=(.84+.16*p.fit)*(1+.04*p.cf);for(const k in p.base)p[k]=p.base[k]*f};
 class Match{
  constructor(o){
   this.o=Object.assign({level:1,half:120,user:true,train:false},o);
   this.L=LEVEL[this.o.level];this.teams=o.teams;this.on=o.emit||(()=>{});
   this.score=[0,0];this.log=[];this.hs=[];this.empty=[0,0];this.outq=[[],[]];this.half=1;this.clock=this.o.half;this.golden=0;this.raids=0;
   /* the tie-breaker, video reviews, cards and what the television shows */
-  this.so=null;this.rv=[1,1];this.badCalls=0;this.ctrl2={mx:0,mz:0,sprint:false};this.heat=[new Float32Array(70),new Float32Array(70)];this.spots=[];this.hT=0;this.cards=[];
+  this.mem=[0,1].map(()=>({m:{},n:0,side:0,told:{}}));this.tog={};this.togN=0;this.so=null;this.rv=[1,1];this.badCalls=0;this.ctrl2={mx:0,mz:0,sprint:false};this.heat=[new Float32Array(70),new Float32Array(70)];this.spots=[];this.hT=0;this.cards=[];
   this.stat=[0,1].map(()=>({touch:0,bonus:0,tackle:0,allout:0,superRaid:0,superTackle:0,raids:0,ok:0,good:0}));
   this.P=[];
   this.bench=[0,1].map(t=>(o.teams[t].bench||o.teams[t].squad.slice(7)).map(b=>man(b)));this.subs=[5,5];this.to=[1,1];this.made=[0,0];
   for(let t=0;t<2;t++)for(let i=0;i<7;i++){
    this.P.push({...man(o.teams[t].squad[i]),id:t*7+i,team:t,i,drive:0,on:true,x:0,z:0,vx:0,vz:0,yaw:t?0:Math.PI,act:null,st:'idle',cd:0,touched:false})}
+  this.P.concat(this.bench[0],this.bench[1]).forEach(p=>{p.miss=0;tire(p)});this.bondUp();
   this.ctrl={mx:0,mz:0,sprint:false};this.sel=null;this.t=0;this.lastLead=0;
   this.first=R()<.5?0:1;if(this.o.firstRaid!=null)this.first=this.o.firstRaid;
   this.turn=this.first;this.pw=this.o.train?[0,0]:[100,45];
@@ -104,7 +117,7 @@ class Match{
   const bs=t&&this.o.user?this.L.best:.55;this.raider=l[Math.min(l.length-1,R()<bs?0:R()<.65?1:2)];
   const st=l.find(p=>p.star&&STAR[p.star].raid);if(st&&this.pw[t]>=100&&(this.o.user&&!t||R()<.7))this.raider=st;
   this.dod=!this.so&&this.empty[t]>=2;
-  this.snap=null;this.P.forEach(p=>{p.act=null;p.touched=p.byGrab=false;p.mg=null;p.st='idle';if(!p.bk)p.vx=p.vz=0;p.push=null;p.drive=0;p.up=0;p.reach=0});
+  this.snap=null;this.P.forEach(p=>{p.act=null;p.touched=p.byGrab=false;p.mg=null;p.st='idle';if(!p.bk)p.vx=p.vz=0;p.push=null;p.drive=0;p.up=0;p.reach=0;p.bent=p.back=0});
   this.formation(true);if(this.L)this.rivalCoach();
   this.on('pre',{raider:this.raider,dod:this.dod,user:this.isUserRaid()});
  }
@@ -131,9 +144,22 @@ class Match{
  /* ---- energy, substitutions and timeouts ---- */
  men(t){return[...this.P.filter(p=>p.team===t),...this.bench[t]]}
  rest(v,t){this.P.concat(this.bench[0],this.bench[1]).forEach(p=>{if(t==null||p.team===t||this.bench[t].includes(p))p.fit=Math.min(1,p.fit+v)})}
- effort(ev){const T=ev.tacklers;this.P.forEach(p=>{let c=p===ev.raider?.115+(T.length?.045:0):T.includes(p)?.065:p.on&&p.team!==ev.team?.02:p.on?.003:-.03;p.fit=cl(p.fit-c,0,1)});this.bench.forEach(b=>b.forEach(p=>p.fit=Math.min(1,p.fit+.03)));this.P.forEach(tire)}
+ /* success lifts a man, one bad raid hardly hurts him, a run of them does. It drifts back to normal by itself */
+ heart(ev){const T=ev.tacklers,r=ev.raider,up=(p,v)=>{p.bad=0;this.mood(p,v)},dn=(p,v)=>{p.bad++;this.mood(p,-v*Math.min(3,p.bad))};
+  for(const p of this.P)p.cf*=.985;for(const b of this.bench)for(const p of b)p.cf*=.96;
+  if(ev.out){dn(r,.07);T.forEach((p,i)=>up(p,i?.09:.16))}else if(ev.pts)up(r,.08+Math.min(4,ev.pts)*.05);else this.mood(r,-.02);
+  for(const p of this.P){if(p.miss&&p.team!==ev.team&&!T.includes(p)&&!ev.out)dn(p,.05);p.miss=0}}
+ mood(p,v){const a=p.cf;p.cf=cl(a+v,-1,1);const k=p.cf>=.6&&a<.6?1:p.cf<=-.45&&a>-.45?-1:0;if(k)this.on('mood',{p,k})}
+ /* two men who have played a lot together: 0 to 1 */
+ pal(a,b){const Q=this.teams[a.team].pairs;return Q&&a.pid&&b.pid?Q[a.pid<b.pid?a.pid+'|'+b.pid:b.pid+'|'+a.pid]||0:0}
+ /* how well the men on the mat know each other. Only your own club has a history */
+ bondUp(){const D=this.P.filter(p=>p.team===0);let s=0;for(let i=0;i<7;i++)for(let j=i+1;j<7;j++)s+=this.pal(D[i],D[j]);const c=this.chem=this.teams[0].pairs?s/21:0;
+  this.mates={lead:MATE.lead+.12*c,team:MATE.team+.4*c,read:MATE.read+.25*c,learn:MATE.learn+.4*c}}
+ side7(ev){if(this.fixing||!this.teams[0].pairs)return;const add=(a,b,v)=>{if(!a.pid||!b.pid)return;const k=a.pid<b.pid?a.pid+'|'+b.pid:b.pid+'|'+a.pid;this.tog[k]=(this.tog[k]||0)+v};
+  const D=this.P.filter(p=>p.team===0);for(let i=0;i<7;i++)for(let j=i+1;j<7;j++)add(D[i],D[j],1);const T=ev.tacklers;if(ev.out&&T.length>1&&T[0].team===0)for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++)add(T[i],T[j],3);this.togN++}
+ effort(ev){this.heart(ev);this.side7(ev);const T=ev.tacklers;this.P.forEach(p=>{let c=p===ev.raider?.115+(T.length?.045:0):T.includes(p)?.065:p.on&&p.team!==ev.team?.02:p.on?.003:-.03;p.fit=cl(p.fit-c,0,1)});this.bench.forEach(b=>b.forEach(p=>p.fit=Math.min(1,p.fit+.03)));this.P.forEach(tire)}
  canSub(t){return this.subs[t]>0&&/^(pre|half|timeout|walk|toss)$/.test(this.phase)&&!this.o.train&&!this.o.endless}
- sub(t,slot,k){const p=this.P[t*7+slot],b=this.bench[t][k];if(!p||!b||p.susp||!this.canSub(t))return false;for(const f of MAN){const v=p[f];p[f]=b[f];b[f]=v}tire(p);this.subs[t]--;this.made[t]++;
+ sub(t,slot,k){const p=this.P[t*7+slot],b=this.bench[t][k];if(!p||!b||p.susp||!this.canSub(t))return false;for(const f of MAN){const v=p[f];p[f]=b[f];b[f]=v}tire(p);this.bondUp();this.subs[t]--;this.made[t]++;
   let was=null;if(p.on&&this.phase!=='half'){was={x:p.x,z:p.z,yaw:p.yaw};p.bk=-1;p.x=-SEAT.x-.1;p.z=this.side(t)*(SEAT.z+k*SEAT.gap);p.vx=p.vz=0;p.yaw=-Math.PI/2}
   if(this.phase==='pre'){if(this.raider===p||this.turn===t){this.raider=this.raider.on?this.raider:this.raidersList(t)[0]}this.formation()}
   this.on('sub',{t,p,off:b,k,was});return true}
@@ -172,6 +198,7 @@ class Match{
  do_toss(dt){for(const p of this.P)if(p.on){this.walk(p,p.hx,p.hz,dt,2.6);if(hyp(p.vx,p.vz)<.4)this.face(p,p.team?0:Math.PI,dt,8)}this.crowdOut(this.P,.62)}
  tossDone(first){if(this.phase!=='toss')return;this.first=first;this.turn=first;this.P.forEach(p=>p.cp=false);this.toPre()}
  startRaid(){
+  {const M=this.mem[this.turn];M.n=0;for(const k in M.m){M.m[k]*=.9;M.n+=M.m[k]}M.side*=.94}
   const t=this.turn;this.phase='raid';this.P.forEach(p=>p.bk=0);this.formation();this.raids++;this.raider.raids++;
   this.rt=30;this.breath=100;this.s=-this.side(t);// s: +1 when raid goes toward +z
   this.maxd=0;this.baulk=false;this.bonus=false;this.touches=[];this.G=null;this.gcd=1.2;this.duo=null;this.flags={};this.taps=0;this.ev=0;this.raider.cb=0;this.raider.ct=9;this.close=null;if(this.so)this.so.used[t].push(this.raider);
@@ -191,7 +218,9 @@ class Match{
   if(name==='switch'){this.switchSel();return true}
   // a tap for a man who is on the mat goes to the nearest one who can strike
   if(this.sel.st==='down'||this.sel.cd>.5&&!this.sel.act){const r=this.raider,q=this.active(who).filter(p=>p!==this.sel&&p.st==='idle'&&!p.act&&p.cd<=0).sort((a,b)=>hyp(a.x-r.x,a.z-r.z)-hyp(b.x-r.x,b.z-r.z))[0];if(q&&hyp(q.x-r.x,q.z-r.z)<3.6){this.sel=q;this.on('switch',{p:q})}}
-  return this.attack(this.sel,name,.55);
+  if(!this.attack(this.sel,name,.55))return false;
+  // a man who knows you well times his own strike off yours
+  if(who===0&&!this.duo&&R()<.75*this.chem)this.duo={t:.42+R()*.25,beat:HOLD[this.sel.act.n].beat};return true;
  }
  switchSel(){
   const r=this.raider,D=this.active(1-this.turn).filter(p=>p!==this.sel&&p.st!=='down');if(!D.length)return;
@@ -203,7 +232,26 @@ class Match{
   if(this.turn===who){G.v-=(2.5+esc(r)*7.4)*PILE[G.T.length][0];this.breath-=.35}else G.v+=1.3+G.T[0].dfn*1.7;
   this.on('tap',{});
  }
+ /* a man who can be jumped: on his feet and crouched, not rising into a block */
+ low(p){return p.st==='idle'&&!(p.act&&p.act.b!=='ankle')}
+ /* the same button gives a different technique when the situation asks for it */
+ pick(r,n){
+  const ask=PLAIN[n],b=ask||n;if(!/hand|kick|jump/.test(b)||this.breath<MOVE.run.cost+1)return b;
+  const c=r.c||{mx:0,mz:0},l=hyp(c.mx,c.mz),v=hyp(r.vx,r.vz),k=.87+r.skl*.15,D=this.active(1-r.team);
+  if(b==='hand')return(c.sprint&&l>.5||ask)&&v>3.05?'run':b;
+  const dir=l>.25?Math.atan2(c.mx,c.mz):r.yaw,ang=p=>Math.abs(wrap(Math.atan2(p.x-r.x,p.z-r.z)-dir)),ds=p=>hyp(p.x-r.x,p.z-r.z);
+  if(b==='kick'){if(this.breath<MOVE.tip.cost+1)return b;const e=this.near(r);if(e&&Math.abs(wrap(Math.atan2(e.x-r.x,e.z-r.z)-r.yaw))>1.7&&ds(e)<1.75)return b;let far=false;for(const p of D){if(p.touched||ang(p)>.8)continue;const q=ds(p);if(q<MOVE.toe.reach*k-.06)return b;if(q<MOVE.tip.reach*k+.12)far=true}return far?'tip':b}
+  if(l<.25&&!ask||this.breath<MOVE.frog.cost+1)return b;
+  return D.some(p=>!p.touched&&this.low(p)&&ds(p)>.72&&ds(p)<1.72&&ang(p)<.5)?'frog':b;
+ }
+ /* what each side has seen the other raid with. Older raids fade, so a change of style works again */
+ note(n,r){const M=this.mem[r.team],k=PLAIN[n]&&n!=='frog'?n:as(n);M.m[k]=(M.m[k]||0)+1;M.n++;M.side+=(cl(r.x*this.s/2.4,-1,1)-M.side)*.22;
+  const L=this.o.user&&r.team===0&&!this.o.train&&!this.o.two&&this.L.learn>.2;if(L&&!M.told[k]&&M.m[k]>4.5&&this.seen(r.team,k)>.36){M.told[k]=1;this.on('read',{k})}}
+ seen(t,...k){const M=this.mem[t];let s=0;for(const q of k)s+=M.m[q]||0;return s/(M.n+5)}
+ /* how often he gets out of holds this way, out of all the ways out he has used */
+ habit(t,b){const m=this.mem[t].m,j=(m.jump||0)+(m.frog||0),q=m.dubki||0,d=m.dodge||0;return(b==='jump'?j:b==='dubki'?q:d)/(j+q+d+3)}
  raidMove(r,n){
+  n=this.pick(r,n);
   const q=r.act,cut=q&&as(q.n)!==as(n)&&!(n==='kick'&&/toe|back/.test(q.n))&&q.t>=(MOVE[q.n].reach?MOVE[q.n].a1+.02:q.d*.74);
   if(q&&!cut||r.st!=='idle'||r.push)return false;
   if(n==='kick'){const e=this.near(r);const a=e?wrap(Math.atan2(e.x-r.x,e.z-r.z)-r.yaw):0;n=Math.abs(a)>1.7?'back':'toe'}
@@ -212,16 +260,28 @@ class Match{
   this.breath-=cost;
   const c=r.c||{mx:0,mz:0};let dx=c.mx,dz=c.mz,l=hyp(dx,dz);
   if(l<.25){if(as(n)==='dodge'){dx=R()<.5?1:-1;dz=0}else{dx=Math.sin(r.yaw);dz=Math.cos(r.yaw)}l=1}
-  if(m.reach&&!m.behind){ // light aim assist toward the nearest reachable defender
+  if(m.reach&&!m.behind&&!m.keep){ // light aim assist toward the nearest reachable defender
    let best=null,bs=9;for(const p of this.active(1-r.team)){if(p.touched)continue;const d=hyp(p.x-r.x,p.z-r.z);
     const a=Math.abs(wrap(Math.atan2(p.x-r.x,p.z-r.z)-Math.atan2(dx,dz)));const q=d+a*.5;if(d<Math.max(2.6,m.reach+.5)&&a<1.5&&q<bs){bs=q;best=p}}
    if(best){dx=best.x-r.x;dz=best.z-r.z;l=hyp(dx,dz)||1}
    r.yaw=Math.atan2(dx,dz);
   }
-  if(as(n)==='jump'||n==='dubki')r.yaw=Math.atan2(dx,dz);
-  r.act={n,b:as(n),t:0,d:m.d,dx:dx/l,dz:dz/l,flip:as(n)==='dodge'?Math.sign(wrap(Math.atan2(dx,dz)-r.yaw))||1:1};
-  r.cb=chain?(r.cb||1)+1:1;r.cl=as(n);r.ct=0;this.on('move',{p:r,n});if(r.cb>1){this.charge(r.team,5);this.on('combo',{p:r,n:r.cb})}return true;
+  let tg=null;
+  if(m.keep){dx=r.vx;dz=r.vz;l=hyp(dx,dz)||1;r.yaw=Math.atan2(dx,dz)}
+  if(m.keep||m.over){let bs=9;const y=Math.atan2(dx,dz);for(const p of this.active(1-r.team)){if(p.touched)continue;const d=hyp(p.x-r.x,p.z-r.z),a=Math.abs(wrap(Math.atan2(p.x-r.x,p.z-r.z)-y));if(m.over&&!this.low(p))continue;if(d<(m.over?1.8:2.7)&&a<(m.over?.75:m.side)&&d+a*.4<bs){bs=d+a*.4;tg=p}}
+   if(m.over&&tg){dx=tg.x-r.x;dz=tg.z-r.z;l=hyp(dx,dz)||1}}
+  if(as(n)==='jump'||n==='dubki'||m.over)r.yaw=Math.atan2(dx,dz);
+  r.act={n,b:as(n),t:0,d:m.d,dx:dx/l,dz:dz/l,flip:as(n)==='dodge'?Math.sign(wrap(Math.atan2(dx,dz)-r.yaw))||1:1,tg};
+  if(m.over&&tg)this.under(tg,r);if(m.flee)this.warn(r);
+  r.cb=chain?(r.cb||1)+1:1;r.cl=as(n);r.ct=0;this.note(n,r);this.on('move',{p:r,n});if(r.cb>1){this.charge(r.team,5);this.on('combo',{p:r,n:r.cb})}return true;
  }
+ /* the man being jumped: he folds up under it, unless he read it and stands up into the raider */
+ under(p,r){if(p===this.sel||p.act)return;const I=this.wit(p.team);if(!this.o.train&&p.cd<=0&&R()<I.read*(.18+I.learn*this.seen(r.team,'frog')*2.4)&&this.attack(p,'block',.5))return;p.bent=.62;p.cd=Math.max(p.cd,.5)}
+ /* a toe touch takes a moment to stretch out: a sharp defender in front steps back out of it */
+ warn(r){const I=this.wit(1-r.team),k=I.learn*this.seen(r.team,'tip');for(const p of this.active(1-r.team))if(p!==this.sel&&p.st==='idle'&&!p.act&&hyp(p.x-r.x,p.z-r.z)<2.5&&R()<.08+p.agi*.14+I.read*.2+k*.8)p.back=.5;
+  if(!this.o.train&&!this.duo&&R()<I.team*.3)this.duo={t:.3,n:'ankle'}}
+ /* how clever the defending side is: the level for rivals, a fixed standard for your own men */
+ wit(t){return this.human(t)?t===0?this.mates:MATE:this.o.user?this.L:LEVEL[1]}
  attack(p,n,ws=1){
   const h=HOLD[n];if(!h||p.act||p.st!=='idle'||p.cd>0)return false;
   const r=this.raider,room=p.z*this.s-C.LINE,to=(p.z-r.z)*this.s/(hyp(p.x-r.x,p.z-r.z)||1);
@@ -269,8 +329,10 @@ class Match{
    if(q.t>.42){r.push=null;this.grab(q.by,'dash');return}
   }else if(a){a.t+=dt;const m=MOVE[a.n];
    if(m.spd){const e=(a.t<m.d*.8?m.spd:m.spd*.35)*(.88+r.agi*.15);this.steer(r,a.dx*e,a.dz*e,dt,22)}
+   else if(m.keep){const e=Math.max(sp,3.4);this.steer(r,a.dx*e*.75+mx*e*.3,a.dz*e*.75+mz*e*.3,dt,9);this.face(r,Math.atan2(r.vx,r.vz),dt,9)}
    else this.steer(r,mx*sp*.45+(a.t<m.a1?a.dx*m.mv*(m.behind?-1:1):0),mz*sp*.45+(a.t<m.a1?a.dz*m.mv*(m.behind?-1:1):0),dt,14);
    if(m.reach&&a.t>=m.a0&&a.t<=m.a1)this.tryTouch(r,m,a);
+   if(m.over&&!a.hit&&a.t>.16&&a.t<.68){this.vault(r,a);if(this.phase!=='raid')return}
    if(a.t>=a.d&&r.act===a){r.act=null;r.ct=0}
   }else{r.ct=(r.ct||0)+dt;
    this.steer(r,mx*sp,mz*sp,dt,6.5+r.agi*5.5);
@@ -302,63 +364,81 @@ class Match{
  tryTouch(r,m,a){
   for(const p of this.active(1-r.team)){if(p.touched||(a.hit&&a.hit>2))continue;
    const dx=p.x-r.x,dz=p.z-r.z,d=hyp(dx,dz);const an=Math.abs(wrap(Math.atan2(dx,dz)-r.yaw));
-   const rc=m.reach*(.87+r.skl*.15),ok=m.behind?an>1.6:an<(m.wide||.85);
-   if(d<rc&&ok){a.hit=(a.hit||0)+1;p.mg=rc-d;this.touch(p,a.n)}else if(ok&&d<rc+.3){this.close=p;this.closeT=this.t}}
+   const rc=m.reach*(.87+r.skl*.15),ok=(m.behind?an>1.6:an<(m.side||m.wide||.85))&&!(m.min&&hyp(r.vx,r.vz)<m.min)&&!(m.flee&&(p.vx*dx+p.vz*dz)/(d||1)>m.flee);
+   if(d<rc&&ok){if(m.keep)a.tg=p;a.hit=(a.hit||0)+1;p.mg=rc-d;this.touch(p,a.n)}else if(ok&&d<rc+.3){this.close=p;this.closeT=this.t}}
  }
- touch(p,how){if(p.touched)return;p.touched=true;p.tt=this.t;p.th=how;this.touches.push(p);this.spot('touch',p.x,p.z);this.charge(this.turn,20);this.raider.use[how==='drive'?3:0]+=1;this.on('touch',{p,how,n:this.touches.length,raider:this.raider})}
+ /* over the back: hands down on his shoulders and away. If he is standing up into it, he has him */
+ vault(r,a){for(const p of this.active(1-r.team)){if(p.touched)continue;const d=hyp(p.x-r.x,p.z-r.z);if(d>.6)continue;
+   if(!this.low(p)&&p.act){if(p.st==='idle'&&!this.o.train&&(p.act.ph==='go'||p.act.t>.12))this.grab(p,p.act.n);return}
+   if(p.st!=='idle')continue;a.hit=1;p.mg=.3;if(p.act)p.act=null;p.bent=Math.max(p.bent||0,.3);p.cd=Math.max(p.cd,.6);this.touch(p,'frog');return}}
+ touch(p,how){if(p.touched)return;p.touched=true;p.tt=this.t;p.th=how;this.touches.push(p);this.spot('touch',p.x,p.z);this.charge(this.turn,20);this.raider.use[how==='drive'?3:how==='run'?1:how==='frog'?2:0]+=1;this.on('touch',{p,how,n:this.touches.length,raider:this.raider})}
  /* ---- defenders ---- */
  defenders(dt){
   const r=this.raider,t=1-this.turn,D=this.active(t),s=this.s,L=this.L,d=this.depth(r);
-  const ai=!this.human(t);this.gcd-=dt;
+  const ai=!this.human(t),I=this.wit(t),tm=I.team,mem=this.mem[this.turn];this.gcd-=dt;
   // the second man times his strike for the moment the raider lands
-  if(this.duo&&(this.duo.t-=dt)<=0){const u=this.duo;this.duo=null;const q=D.filter(p=>p!==this.sel&&p.st==='idle'&&!p.act&&p.cd<=0&&hyp(p.x-r.x,p.z-r.z)<2.3).sort((a,b)=>hyp(a.x-r.x,a.z-r.z)-hyp(b.x-r.x,b.z-r.z))[0];if(q){const ds=hyp(q.x-r.x,q.z-r.z),n=['ankle','block','dash'].filter(k=>HOLD[k].beat!==u.beat&&HOLD[k].range>ds)[R()*2|0]||'ankle';this.attack(q,n,L.wind)}}
+  if(this.duo&&(this.duo.t-=dt)<=0){const u=this.duo;this.duo=null;const q=D.filter(p=>p!==this.sel&&p.st==='idle'&&!p.act&&!(p.bent>0)&&p.cd<=0&&hyp(p.x-r.x,p.z-r.z)<2.4).sort((a,b)=>hyp(a.x-r.x,a.z-r.z)-hyp(b.x-r.x,b.z-r.z))[0];if(q){const ds=hyp(q.x-r.x,q.z-r.z),air=r.act&&/jump|frog/.test(as(r.act.n)),C2=['ankle','block','dash'].filter(k=>HOLD[k].beat!==u.beat&&HOLD[k].range>ds&&!(air&&k==='dash'));
+   // he strikes with the hold the raider is least likely to have an answer for
+   const n=u.n&&HOLD[u.n].range>ds?u.n:R()<I.learn?C2.sort((a,b)=>this.habit(this.turn,HOLD[a].beat)-this.habit(this.turn,HOLD[b].beat))[0]||'ankle':C2[R()*C2.length|0]||'ankle';this.attack(q,n,ai&&this.o.user?L.wind:1)}}
   const chase=this.touches.length>0||(this.dod&&this.rt<8);
-  const aiSkill=(ai?L.haz:L.mates??.4)*(1.32-r.skl*.36),wind=(ai&&this.o.user?L.wind:1)*(.78+r.skl*.25); // a skilled raider reads them earlier and gives them fewer openings
-  const ra=r.act,exposed=ra&&MOVE[ra.n].reach&&ra.t>MOVE[ra.n].a1?2.6:1,away=Math.cos(r.yaw)*s<-.2?1.7:1;
+  const aiSkill=(ai?L.haz:(L.mates??.4)*(t===0?1+.75*this.chem:1))*(1.32-r.skl*.36),wind=(ai&&this.o.user?L.wind:1)*(.78+r.skl*.25); // a skilled raider reads them earlier and gives them fewer openings
+  // rep: how much of a habit this very move has become. They time their strike for it
+  const ra=r.act,rep=ra?I.learn*cl((this.seen(r.team,PLAIN[ra.n]&&ra.n!=='frog'?ra.n:as(ra.n))-.24)*2.6,0,1):0,exposed=ra&&MOVE[ra.n].reach&&ra.t>MOVE[ra.n].a1?2.6+rep*5:rep>0&&ra&&ra.t>.1?1+rep*3:1,away=Math.cos(r.yaw)*s<-.2?1.7:1;
+  // where he will be in a moment, who is closest to him, and which side he likes
+  const px=r.x+r.vx*I.lead,pz=r.z+r.vz*I.lead,pd=pz*s,lean=mem.side*s*I.learn*.5;let first=null,fd=9;for(const p of D){if(p.st==='down')continue;const q=hyp(p.x-px,p.z-pz);if(q<fd){fd=q;first=p}}
   for(const p of D){
    p.cd-=dt;const dx=r.x-p.x,dz=r.z-p.z,dist=hyp(dx,dz)||.01,user=p===this.sel;
    if(p.st==='down'){p.dn-=dt;this.steer(p,0,0,dt,7);this.move(p,dt);if(p.dn<=0)p.st='idle';this.fence(p);continue}
    if(p.act){this.strike(p,dt,dx/dist,dz/dist,dist);if(this.phase!=='raid')return;continue}
+   if(p.bent>0){p.bent-=dt;this.steer(p,0,0,dt,9);this.move(p,dt);this.fence(p);continue}
    let vx=0,vz=0;
    if(user){const ct=t?this.ctrl2:this.ctrl;let mx=ct.mx,mz=ct.mz;const l=hyp(mx,mz);if(l>1){mx/=l;mz/=l}const v=(ct.sprint?5.2:3.7)*(.74+p.spd*.385);vx=mx*v;vz=mz*v}
    else{
     let tx,tz,sp;
     if(this.o.train){tx=p.hx;tz=p.hz;sp=2.4;if(this.o.still){sp=2.4}}
-    else if(chase){const u=D.length>1?p.k/(D.length-1)*2-1:0;tx=r.x+u*1.25;tz=r.z-s*(1.15-Math.abs(u)*.5);sp=4.3}
+    else if(chase){const u=D.length>1?p.k/(D.length-1)*2-1:0;const cut=I.lead*2.2;tx=r.x+r.vx*cut+u*1.25;tz=r.z+r.vz*cut-s*(1.15-Math.abs(u)*.5);sp=4.3}
     else{
-     const u=D.length>1?p.k/(D.length-1)*2-1:0;tx=p.hx+r.x*.16;let dep=Math.abs(p.hz);
-     if(d>3.7&&Math.abs(u)>.6){dep=Math.max(3.4,d-.1)}           // corners close behind the raider
-     else dep=cl(Math.max(dep,d+1.75),4.2,6.15);
+     const u=D.length>1?p.k/(D.length-1)*2-1:0;tx=p.hx+px*.16+lean;let dep=Math.abs(p.hz);
+     if(d>3.7&&Math.abs(u)>.6){dep=Math.max(3.4,pd-.1)}           // corners close behind the raider
+     else dep=cl(Math.max(dep,Math.min(d,pd)+1.75+I.learn*this.seen(this.turn,'tip')*.5),4.2,6.15);
+     // the man next to the one in front of the raider closes up, so the two of them can strike as a pair
+     if(first&&p!==first&&Math.abs(p.k-first.k)===1&&fd<3.2){const w=tm*.5;tx+=(first.x+Math.sign(p.k-first.k)*1.2-tx)*w;dep+=(Math.abs(first.z)+.15-dep)*w*.6}
      tx+=Math.sin(this.t*1.3+p.k*1.7)*.18;tz=s*dep;sp=3.1;
      if(dist<2.05&&p.cd<.6){tx=p.x-dx/dist*1.2;tz=p.z-dz/dist*1.2;sp=3+p.agi*.95}
     }
+    if(p.back>0){p.back-=dt;tx=p.x-dx/dist*1.6;tz=p.z-dz/dist*1.6;sp=4.4+p.agi}
     const ex=tx-p.x,ez=tz-p.z,e=hyp(ex,ez);const v=e>.06?Math.min(sp*(.74+p.spd*.385)*(ai?L.run||1:1),e*5):0;if(e>1e-3){vx=ex/e*v;vz=ez/e*v}
     // --- decide to attack
     if(!this.o.train&&this.gcd<=0&&p.cd<=0&&d>.7){
      const H=p.role==='corner'?[['ankle',.66],['block',.2],['dash',.14]]:p.role==='cover'?[['chain',.42],['dash',.36],['ankle',.22]]:[['block',.4],['ankle',.35],['dash',.25]];
      if(p.star&&!user&&this.canStar(p)&&dist<HOLD[p.star].range*.85&&(chase||d>2.4)&&R()<dt*2.2&&this.useStar(p)){this.gcd=L.gap;continue}
-     let q=R(),n=H[0][0];for(const [k,w] of H){if(q<w){n=k;break}q-=w}
+     // holds he keeps getting out of are used less, and nobody shoulder-charges a man in the air
+     const W=H.map(([k,w])=>w*Math.max(.08,1-I.learn*this.habit(this.turn,HOLD[k].beat)*1.25)*(k==='dash'&&ra&&/jump|frog/.test(as(ra.n))?0:1));let q=R()*W.reduce((a,b)=>a+b,0),n=H[0][0];for(let i=0;i<H.length;i++){if(q<W[i]){n=H[i][0];break}q-=W[i]}
      const rng=HOLD[n].range*.9;
-     if(dist<rng){const h=aiSkill*(.66+p.dfn*.42)*exposed*away*(chase?3:1)*(d>4?1.4:1)*(dist<1.2?1.5:1);if(R()<h*dt*.95){if(this.attack(p,n,wind)){this.gcd=(ai?L.gap:1)*(chase?.4:1);if(ai&&this.o.user){const w=R();if(w<L.fake&&p.act.b!=='chain')p.act.fake=1;else if(w<L.fake+L.duo)this.duo={t:.5+R()*.35,beat:HOLD[p.act.n].beat}}}}}
+     if(dist<rng){let mate=0;for(const o of D)if(o!==p&&o.st==='idle'&&hyp(o.x-r.x,o.z-r.z)<2.5)mate++;const back=D.some(o=>o!==p&&this.depth(o)<d-.1&&hyp(o.x-r.x,o.z-r.z)<2.6),co=1+tm*((mate?mate>1?.3:.12:-.42)+(back?.22:0)); // strike together, not alone
+      const h=co*aiSkill*(.66+p.dfn*.42)*exposed*away*(chase?3:1)*(d>4?1.4:1)*(dist<1.2?1.5:1);if(R()<h*dt*.95){if(this.attack(p,n,wind)){this.gcd=(ai?L.gap:1)*(chase?.4:1);if(ai&&this.o.user){const w=R();if(w<L.fake&&p.act.b!=='chain')p.act.fake=1;else if(w<L.fake+L.duo+I.learn*Math.max(0,this.habit(this.turn,HOLD[p.act.n].beat)-.4))this.duo={t:.42+R()*.35,beat:HOLD[p.act.n].beat}}else if(!ai&&R()<(t===0?.08+.4*this.chem:.08)*tm)this.duo={t:.5+R()*.3,beat:HOLD[p.act.n].beat}}}}
     }
    }
    this.steer(p,vx,vz,dt,5.5+p.agi*4.4);this.move(p,dt);this.face(p,Math.atan2(dx,dz),dt,9);
-   if(dist<.62&&!(ra&&MOVE[ra.n].iv)){const nx=dx/dist,nz=dz/dist,k=.62-dist,mp=this.mass(p),mr=this.mass(r),q=mr/(mp+mr);p.x-=nx*k*q;p.z-=nz*k*q;r.x+=nx*k*(1-q);r.z+=nz*k*(1-q);const c=(p.vx-r.vx)*nx+(p.vz-r.vz)*nz;if(c>0){const i=1.15*c*mp*mr/(mp+mr);p.vx-=nx*i/mp;p.vz-=nz*i/mp;r.vx+=nx*i/mr;r.vz+=nz*i/mr}}
+   if(dist<.62&&!(ra&&MOVE[ra.n].iv&&(MOVE[ra.n].iv===ALL||ra.tg===p||ra.t>.1&&ra.t<.62&&/jump|frog/.test(ra.b)))){const nx=dx/dist,nz=dz/dist,k=.62-dist,mp=this.mass(p),mr=this.mass(r),q=mr/(mp+mr);p.x-=nx*k*q;p.z-=nz*k*q;r.x+=nx*k*(1-q);r.z+=nz*k*(1-q);const c=(p.vx-r.vx)*nx+(p.vz-r.vz)*nz;if(c>0){const i=1.15*c*mp*mr/(mp+mr);p.vx-=nx*i/mp;p.vz-=nz*i/mp;r.vx+=nx*i/mr;r.vz+=nz*i/mr}}
    this.fence(p);
   }
-  for(let i=0;i<D.length;i++)for(let j=i+1;j<D.length;j++){const a=D[i],b=D[j],x=b.x-a.x,z=b.z-a.z,l=hyp(x,z)||.01;if(l<.82){const k=(.82-l)/2;a.x-=x/l*k;a.z-=z/l*k;b.x+=x/l*k;b.z+=z/l*k}}
+  for(let i=0;i<D.length;i++)for(let j=i+1;j<D.length;j++){const a=D[i],b=D[j],x=b.x-a.x,z=b.z-a.z,l=hyp(x,z)||.01;if(l<.82){const k=Math.max((.82-l)*.5*Math.min(1,dt*16),(.5-l)*.5);a.x-=x/l*k;a.z-=z/l*k;b.x+=x/l*k;b.z+=z/l*k}}
  }
- fence(p){p.x=cl(p.x,-C.HW+.1,C.HW-.1);const s=this.s;p.z=s*cl(p.z*s,C.LINE,C.END-.1)}
+ /* the midline is a hard limit. A man still outside the other lines, getting up from the last raid, walks back in */
+ fence(p){const X=C.HW-.1,Z=C.END-.1,s=this.s,ox=Math.abs(p.x)-X,oz=p.z*s-Z;if(ox>0)p.x-=Math.sign(p.x)*Math.min(ox,.065);if(oz>0)p.z-=s*Math.min(oz,.065);if(p.z*s<C.LINE)p.z=s*C.LINE}
  /* midline rule: no defender steps over it during a raid, and the raider's team-mates stay on their side */
  bound(){const s=this.s,d=1-this.turn;for(const p of this.P){if(!p.on||p===this.raider)continue;
   if(p.team===d){if(p.z*s<C.LINE){p.z=s*C.LINE;if(p.vz*s<0)p.vz=0}}else if(p.z*s>-C.LINE){p.z=-s*C.LINE;if(p.vz*s>0)p.vz=0}}}
  strike(p,dt,ux,uz,dist){
   const a=p.act,H=HOLD[a.n],r=this.raider;a.t+=dt;
-  if(a.ph==='wind'){this.face(p,Math.atan2(ux,uz),dt,14);this.steer(p,ux*.8,uz*.8,dt,8);this.move(p,dt);
+  if(a.ph==='wind'){this.face(p,Math.atan2(ux,uz),dt,14);this.steer(p,ux*.8,uz*.8,dt,8);this.move(p,dt);if(!(r.act&&/jump|frog/.test(as(r.act.n))))this.apart(p,r,.54,1);
    if(a.fake&&a.t>=a.w*.86){p.act=null;p.cd=.35;this.gcd=.12+R()*.25;return}
    if(a.t>=a.w){a.ph='go';a.t=0;const ld=.1;const lx=r.x+r.vx*ld-p.x,lz=r.z+r.vz*ld-p.z,l=hyp(lx,lz)||1;a.dx=lx/l;a.dz=lz/l;p.yaw=Math.atan2(a.dx,a.dz);this.on('strike',{p,n:a.n})}
   }else{
-   const stop=C.LINE+(a.b==='ankle'?1.05:.3)*Math.max(0,-a.dz*this.s);p.vx=a.dx*H.spd;p.vz=a.dz*H.spd;if(p.z*this.s<stop&&p.vz*this.s<0)p.vz=0;this.move(p,dt);this.fence(p);
+   const stop=C.LINE+(a.b==='ankle'?1.05:.3)*Math.max(0,-a.dz*this.s);p.vx=a.dx*H.spd;p.vz=a.dz*H.spd;if(p.z*this.s<stop&&p.vz*this.s<0)p.vz=0;this.move(p,dt);
+   // a strike that has been slipped goes past his side, not through him
+   if(a.ev&&a.b!=='ankle'&&!(r.act&&/jump|frog/.test(as(r.act.n))))this.apart(p,r,.5,1);this.fence(p);
    const d=hyp(r.x-p.x,r.z-p.z);
    if(d<H.reach*(.74+p.dfn*.32)&&!r.push){const m=r.act&&MOVE[r.act.n];
     if(r.drive>0&&!a.sure)a.ev=1;
@@ -369,11 +449,11 @@ class Match{
      else if(a.n==='dash'){p.act=null;p.st='hold';r.act=null;r.push={t:0,dx:a.dx,dz:a.dz,by:p};this.on('dash',{p});return}
      else{this.grab(p,a.n);return}
     }}
-   if(a.t>=H.a){const ev=a.ev;p.act=null;p.st='down';p.how=a.b;p.dn=H.rec*(ev?1.35:1)*(1.34-p.agi*.42);p.cd=1.2;p.vx*=.4;p.vz*=.4;if(!ev)this.on('miss',{p,n:a.n})}
+   if(a.t>=H.a){const ev=a.ev;p.act=null;p.st='down';p.how=a.b;p.dn=H.rec*(ev?1.35:1)*(1.34-p.agi*.42);p.cd=1.2;p.vx*=.4;p.vz*=.4;p.miss=1;if(!ev)this.on('miss',{p,n:a.n})}
   }
  }
  /* a dash is dangerous when the raider is in the air, or when it comes from behind his back */
- rough(p,r,a){if(this.o.cards===false)return false;const air=r.act&&as(r.act.n)==='jump'&&r.act.t>.1&&r.act.t<r.act.d*.85,back=Math.cos(r.yaw-Math.atan2(a.dx,a.dz))>.72;return R()<(air?.65:back?.2:0)}
+ rough(p,r,a){if(this.o.cards===false)return false;const air=r.act&&/jump|frog/.test(as(r.act.n))&&r.act.t>.1&&r.act.t<r.act.d*.85,back=Math.cos(r.yaw-Math.atan2(a.dx,a.dz))>.72;return R()<(air?.65:back?.2:0)}
  foul(p){const n=(p.fouls||0)+1,k=n===1&&R()<.72?'green':n<3&&!p.yel?'yellow':'red';p.fouls=n;p.act=null;if(k==='yellow'){p.yel=1;p.susp=this.raids+3}if(k==='red'){p.red=1;p.susp=1e9}this.cards.push({p:p.name,num:p.num,t:p.team,k});this.card={p,k};this.on('foul',{p,k});this.end(false,'foul',[])}
  /* men back from two raids in the sin bin */
  back(){for(const p of this.P)if(p.susp&&!p.red&&this.raids>=p.susp){p.susp=0;if(!p.on&&!this.outq[p.team].includes(p))this.offBench(p)}}
@@ -382,14 +462,16 @@ class Match{
  /* ---- struggle ---- */
  mass(p){return 64+p.pow*26} // kg
  grab(p,n){
-  const r=this.raider,big=!!HOLD[n].as,H0=HOLD[n],grp=p.act&&p.act.grp;n=as(n);r.act=null;r.push=null;r.drive=0;r.st='held';p.act=null;p.st='hold';
+  const r=this.raider,big=!!HOLD[n].as,H0=HOLD[n],grp=p.act&&p.act.grp,mid=r.act&&r.act.n;n=as(n);
+  // caught part way through an advanced touch: on one leg, at full stretch or in the air there is less to fight with
+  const off=mid==='tip'?(n==='ankle'?9:5):mid==='frog'?8:mid==='run'?(n==='ankle'?5:-3):0;r.act=null;r.push=null;r.drive=0;r.st='held';p.act=null;p.st='hold';
   p.how=n==='ankle'?'ankle':n==='dash'?'chest':'waist';
   const nx=r.x-p.x,nz=r.z-p.z,l=hyp(nx,nz)||1,back=Math.cos(r.yaw-Math.atan2(-nx,-nz))<0;
   // impact: closing speed along the line of contact, times the pair's reduced mass (kg m/s)
   const mr=this.mass(r),mt=this.mass(p),H=H0,close=H.spd*.85-(r.vx*nx+r.vz*nz)/l,J=mr*mt/(mr+mt)*Math.max(0,close);
   // momentum is shared by the locked pair
   const tx=nx/l*H.spd*.55,tz=nz/l*H.spd*.55;r.vx=(mr*r.vx+mt*tx)/(mr+mt);r.vz=(mr*r.vz+mt*tz)/(mr+mt);
-  this.G={v:46+(back?7:0)+(n==='chain'?7:0)+(big?12:0)+9-esc(r)*25+(p.dfn*.5+p.pow*.5-.79)*26+cl((J-190)*.05,-7,9),T:[p],t:0,lead:p,ai:0,J};p.ang=Math.atan2(-nx,-nz);
+  this.G={v:46+(back?7:0)+(n==='chain'?7:0)+(big?12:0)+9-esc(r)*25+(p.dfn*.5+p.pow*.5-.79)*26+cl((J-190)*.05,-7,9)+off,T:[p],t:0,lead:p,ai:0,J};p.ang=Math.atan2(-nx,-nz);
   if(!p.touched){p.touched=true;this.touches.push(p);p.byGrab=true}
   for(const o of this.active(p.team))if(o!==p&&o.act){if(o.act.mate===p||grp&&(o.act.grp===grp||o===grp)||o.act.ph==='go'&&hyp(o.x-r.x,o.z-r.z)<1.2)this.join(o,true);else o.act=null}
   this.phase='struggle';this.on('hold',{p,n,raider:r,J,star:big});
@@ -400,13 +482,13 @@ class Match{
   for(let k=1;k<4;k++){const a=T[0].ang+k*Math.PI/2;if(T.some(t=>Math.abs(wrap(t.ang-a))<.4))continue;const d=Math.abs(wrap(a-want));if(d<bd){bd=d;best=a}}
   o.act=null;o.st='hold';o.ang=best;const low=t=>t.how==='ankle'||t.how==='thigh',nb=T.filter(t=>Math.abs(Math.abs(wrap(t.ang-best))-Math.PI/2)<.3);
   o.how=nb.some(low)?'waist':T.some(t=>t.how==='ankle')?'thigh':T.length>1?'ankle':'thigh';
-  T.push(o);if(!o.touched){o.touched=true;this.touches.push(o)}if(!q)this.on('join',{p:o,n:T.length})}
+  this.G.v+=6*this.pal(T[0],o);T.push(o);if(!o.touched){o.touched=true;this.touches.push(o)}if(!q)this.on('join',{p:o,n:T.length})}
  do_struggle(dt){
   const G=this.G,r=this.raider,s=this.s,L=this.L;G.t+=dt;this.rt-=dt;this.clock=Math.max(0,this.clock-dt);this.breath-=dt*3;
   let f=0,M=this.mass(r),res=0;G.T.forEach((p,i)=>{f+=(i?9.5:13)*(.182+p.pow*.58+p.dfn*.63);M+=this.mass(p)*(p.how==='ankle'?.55:.85);res+=48+p.pow*46});
   // everyone else close by leans in: seven on seven, the raider goes nowhere
   const [kf,kd]=PILE[G.T.length];let lean=0;for(const p of this.active(1-this.turn))if(p.st!=='hold'&&p.st!=='down'&&hyp(p.x-r.x,p.z-r.z)<2.3)lean++;G.lean=lean;f+=lean*(G.T.length>1?3.2:1.2);
-  if(this.isUserRaid()&&!this.o.two)f*=L.grip||1;if(this.led(1-this.turn))f*=1.05;
+  if(this.isUserRaid()&&!this.o.two)f*=L.grip||1;if(this.led(1-this.turn))f*=1.05;if(this.turn&&G.T.length>1)f*=1+.1*this.chem;
   G.v+=f*dt;
   const userR=this.human(this.turn),aiR=L.taps*(.85+.3*Math.sin(G.t*3));
   if(!userR)G.v-=(this.o.user?aiR:5)*(2+esc(r)*4.9)*kf*dt;
@@ -417,7 +499,8 @@ class Match{
   const v=hyp(r.vx,r.vz)||1;r.vx+=(Fx-r.vx/v*Math.min(res,v*M))/M*dt;r.vz+=(Fz-r.vz/v*Math.min(res,v*M))/M*dt;const dr=Math.exp(-2.6*dt);r.vx*=dr;r.vz*=dr;
   r.x=cl(r.x+r.vx*dt,-C.HW+.2,C.HW-.2);r.z+=r.vz*dt;if(r.z*s>C.END-.3)r.z=s*(C.END-.3);
   this.face(r,s>0?Math.PI:0,dt,3);
-  this.places(G.T,r);G.T.forEach(p=>{const q=HR(p),tx=r.x+Math.sin(p.an)*q,tz=r.z+Math.cos(p.an)*q,k=1-Math.exp(-dt*9),ox=p.x,oz=p.z;p.x+=(tx-p.x)*k;p.z+=(tz-p.z)*k;p.vx=(p.x-ox)/dt*.5+r.vx*.5;p.vz=(p.z-oz)/dt*.5+r.vz*.5;this.face(p,Math.atan2(r.x-p.x,r.z-p.z),dt,14)});
+  this.places(G.T,r);G.T.forEach(p=>{const q=HR(p),tx=r.x+Math.sin(p.an)*q,tz=r.z+Math.cos(p.an)*q,ld=hyp(tx-p.x,tz-p.z)||1,k=Math.min(1-Math.exp(-dt*9),(4.6+hyp(r.vx,r.vz))*dt/ld),ox=p.x,oz=p.z;p.x+=(tx-p.x)*k;p.z+=(tz-p.z)*k; // a man changing his place in the hold steps round, he does not slide
+   p.vx=(p.x-ox)/dt*.5+r.vx*.5;p.vz=(p.z-oz)/dt*.5+r.vz*.5;this.face(p,Math.atan2(r.x-p.x,r.z-p.z),dt,14)});
   for(const p of this.active(1-this.turn))if(p.st!=='hold'){
    if(p.st==='down'){p.dn-=dt;if(p.dn<=0)p.st='idle';this.apart(p,r,.95,1);continue}
    const dx=r.x-p.x,dz=r.z-p.z,d=hyp(dx,dz)||1,full=G.T.length>=4,go=!full&&G.t>.2+G.T.length*.6,sp=!go&&d<(full?1.6:1.9)?0:4*(1+.1*p.spd);this.steer(p,dx/d*sp,dz/d*sp,dt,8);this.move(p,dt);this.face(p,Math.atan2(dx,dz),dt);
@@ -481,7 +564,7 @@ class Match{
   // no close call, but the player can still ask
   if(this.rv[0]>0){if(t===0){if(miss)ev.may={t:0,kind:'touch',p:miss,wrong:false,give:false}}else if(own.length)ev.may={t:0,kind:'touch',p:[...own].sort((a,b)=>(a.mg??9)-(b.mg??9))[0],wrong:false,give:true};else if(this.bonus)ev.may={t:0,kind:'bonus',wrong:false,give:true}}
   return null}
- freeze(ev){const cp=o=>JSON.parse(JSON.stringify(o));return{ev,out:ev.out,why:ev.why,touches:[...this.touches],bonus:this.bonus,score:[...this.score],stat:cp(this.stat),empty:[...this.empty],pw:[...this.pw],outq:this.outq.map(q=>[...q]),lastLead:this.lastLead,log:this.log.length,spots:this.spots.length,P:this.P.map(p=>({p,on:p.on,x:p.x,z:p.z,st:p.st,raidPts:p.raidPts,tackPts:p.tackPts,tacks:p.tacks,use:[...p.use],fit:p.fit,susp:p.susp})),B:this.bench.map(b=>b.map(p=>p.fit))}}
+ freeze(ev){const cp=o=>JSON.parse(JSON.stringify(o));return{ev,out:ev.out,why:ev.why,touches:[...this.touches],bonus:this.bonus,score:[...this.score],stat:cp(this.stat),empty:[...this.empty],pw:[...this.pw],outq:this.outq.map(q=>[...q]),lastLead:this.lastLead,log:this.log.length,spots:this.spots.length,P:this.P.map(p=>({p,on:p.on,x:p.x,z:p.z,st:p.st,raidPts:p.raidPts,tackPts:p.tackPts,tacks:p.tacks,use:[...p.use],fit:p.fit,cf:p.cf,bad:p.bad,miss:p.miss,susp:p.susp})),B:this.bench.map(b=>b.map(p=>p.fit))}}
  /* the player may question any decision that went against him, not only the close ones */
  askReview(){const s=this.snap;if(this.phase!=='post'||!s||s.ev.call||!s.ev.may||this.rv[0]<1)return null;s.ev.call=s.ev.may;return s.ev}
  /* the review is over: true if the decision was changed. A right review is kept for later */
@@ -541,6 +624,10 @@ class Match{
  }
  do_full(dt){if(this.o.endless)return;for(const p of this.P)if(p.on){this.walk(p,p.hx||0,p.hz||0,dt,2.6);if(hyp(p.vx,p.vz)<.3)this.face(p,this.o.view!=null?this.o.view:0,dt,4)}this.crowdOut(this.P,.85)}
  /* ---- AI raider ---- */
+ /* a planned advanced touch, tried when the gap is right for it */
+ tech(r,A,u,ed,lv,mx,mz){const n=A.tq,k=.87+r.skl*.15,v=hyp(r.vx,r.vz);if(u.touched)return false;
+  if(n==='run'?ed>1.3||v<3.05:n==='tip'?ed>2.08*k||ed<1.72*k-.05:ed>1.55||ed<.8||!this.low(u))return false;
+  r.c={mx,mz,sprint:n==='run'};if(!this.raidMove(r,n))return false;A.tq=null;A.mode='back';A.till=A.t+.55+R()*.5;A.next=lv.lunge[0]+R()*(lv.lunge[1]-lv.lunge[0]);return true}
  raidAI(r,dt){
   const A=this.ai,L=this.L,s=this.s,d=this.depth(r);A.t+=dt;A.next-=dt;
   const D=this.active(1-r.team),e=this.near(r),ed=e?hyp(e.x-r.x,e.z-r.z):9;
@@ -554,10 +641,11 @@ class Match{
   const stay=A.more&&this.rt>8&&this.breath>40&&A.mode!=='home'&&D.length>A.tc&&!D.some(p=>p.act&&hyp(p.x-r.x,p.z-r.z)<2.4);if(!stay)A.more=false;
   const home=this.touches.length>0&&!stay||A.mode==='home'||((this.rt<6||this.breath<16||A.t>17+A.ph)&&valid&&!this.dod);
   if(r.star==='drive'&&home&&d>2&&this.canStar(r)&&ed<1.9)this.useStar(r);
-  if(home){mz=-s;const side=e&&this.depth(e)<d+.3?Math.sign(r.x-e.x)||1:0;mx=side*.6;sp=true}
+  if(home){mz=-s;const side=e&&this.depth(e)<d+.3?Math.sign(r.x-e.x)||1:0;mx=side*.6;sp=true;if(!r.act&&this.breath>20&&R()<(lv.tech||0)*dt*3){const q=D.find(p=>!p.touched&&p.st==='idle'&&!p.act&&hyp(p.x-r.x,p.z-r.z)<1.25);if(q){r.c={mx,mz,sprint:true};if(this.pick(r,'hand')==='run')this.raidMove(r,'run')}}}
   else if(A.mode==='back'){mz=-s*.9;mx=Math.sin(A.t*2+A.ph)*.6;if(A.t>A.till)A.mode='probe'}
-  else if(A.mode==='go'&&e){const u=A.more&&D.filter(p=>!p.touched).sort((a,b)=>hyp(a.x-r.x,a.z-r.z)-hyp(b.x-r.x,b.z-r.z))[0]||e,ed=hyp(u.x-r.x,u.z-r.z),tx=u.x-r.x,tz=u.z-r.z,l=ed||1;mx=tx/l;mz=tz/l;sp=ed>1.9&&this.breath>35;
+  else if(A.mode==='go'&&e){const u=A.more&&D.filter(p=>!p.touched).sort((a,b)=>hyp(a.x-r.x,a.z-r.z)-hyp(b.x-r.x,b.z-r.z))[0]||e,ed=hyp(u.x-r.x,u.z-r.z),tx=u.x-r.x,tz=u.z-r.z,l=ed||1;mx=tx/l;mz=tz/l;sp=ed>1.9&&this.breath>35;if(A.tq==='run'&&!r.act){const q=Math.sign(r.x)||1;mx+=-tz/l*.42*q;mz+=tx/l*.42*q;sp=true}
    if(ed<2&&!r.act&&(r.star==='sting'||r.star==='pounce')&&this.canStar(r)){r.c={mx,mz};if(this.useStar(r)){A.mode='back';A.till=A.t+.9;A.next=lv.lunge[1]}}
+   else if(!r.act&&A.tq&&ed<2.2&&this.tech(r,A,u,ed,lv,mx,mz)){}
    else if(ed<1.42&&!r.act){r.c={mx,mz};if(this.raidMove(r,R()<.62?'hand':'kick')){A.mode='back';A.till=A.t+.55+R()*.5;A.next=lv.lunge[0]+R()*(lv.lunge[1]-lv.lunge[0])}}
    if(A.t>A.till){A.mode='back';A.till=A.t+.5}}
   else{
@@ -565,7 +653,7 @@ class Match{
    const wx=A.bonusTry&&A.t>3.5?Math.sign(Math.sin(A.ph))*2.2:Math.sin(A.t*.95+A.ph)*2.7;
    if(this.bonus)A.bonusTry=false;
    mx=cl((wx-r.x)*1.2,-1,1);mz=cl((wantD-d)*1.4,-1,1)*s;
-   if(A.next<=0&&A.t>1.6){A.mode='go';A.till=A.t+1.3}
+   if(A.next<=0&&A.t>1.6){A.mode='go';A.till=A.t+1.3;A.tq=R()<(lv.tech||0)&&this.breath>26?['run','tip','frog'][R()*3|0]:null}
    if(this.bonus&&!this.dod&&R()<dt*.5)A.mode='home';
   }
   if(A.dly){A.dly.t-=dt;if(A.dly.t<=0){r.c={mx:A.dly.n==='dodge'?(R()<.5?-1:1):mx,mz:A.dly.n==='dodge'?0:home?-s:mz};A.dly.n==='star'?this.useStar(r):this.raidMove(r,A.dly.n);A.dly=null}}
@@ -573,5 +661,5 @@ class Match{
   return{mx,mz,sprint:sp};
  }
 }
-root.KE={esc,grade,show,craft,four,raidR,defR,TOP,SEAT,Match,C,MOVE,HOLD,LEVEL,STAR,as,wrap};
+root.KE={PLAIN,esc,grade,show,craft,four,raidR,defR,TOP,SEAT,Match,C,MOVE,HOLD,LEVEL,STAR,as,wrap};
 })(typeof window!=='undefined'?window:globalThis);

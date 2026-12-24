@@ -23,6 +23,8 @@ function matTex(k=0){[MAT.half,MAT.half2,MAT.lobby]=MATS[k]||MATS[0];
  g.strokeStyle=MAT.line;g.lineWidth=S*.055;const L=(a,b,x,y)=>{g.beginPath();g.moveTo(X(a),Z(b));g.lineTo(X(x),Z(y));g.stroke()};
  g.strokeRect(X(-5),Z(-6.5),10*S,13*S);L(-4,-6.5,-4,6.5);L(4,-6.5,4,6.5);g.lineWidth=S*.08;L(-5,0,5,0);g.lineWidth=S*.05;for(const s of[-1,1]){L(-4,s*3.75,4,s*3.75);g.setLineDash([S*.28,S*.14]);L(-4,s*4.75,4,s*4.75);g.setLineDash([])}
  g.fillStyle='rgba(255,246,234,.75)';g.font=F(32,600);for(const s of[-1,1]){g.save();g.translate(X(-3.35),Z(s*3.55));if(s<0)g.rotate(Math.PI);g.fillText('BAULK LINE',0,0);g.restore();g.save();g.translate(X(-3.35),Z(s*4.95));if(s<0)g.rotate(Math.PI);g.fillText('BONUS LINE',0,2);g.restore()}
+ // the floodlights: a bright pool over the middle, falling away towards the edges
+ {let q=g.createRadialGradient(X(0),Z(0),S*1.2,X(0),Z(0),S*7.6);q.addColorStop(0,'rgba(255,244,222,.09)');q.addColorStop(.55,'rgba(255,240,215,.02)');q.addColorStop(1,'rgba(255,240,215,0)');g.fillStyle=q;g.fillRect(0,0,c.width,c.height);q=g.createRadialGradient(X(0),Z(0),S*3.4,X(0),Z(0),S*10);q.addColorStop(0,'rgba(18,3,22,0)');q.addColorStop(1,'rgba(18,3,22,.62)');g.fillStyle=q;g.fillRect(0,0,c.width,c.height)}
  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t;
 }
 /* one look for each club's home. draw() paints the skyline: temples on the hill, dunes and a fort, boats, snow, kites, palms */
@@ -165,9 +167,9 @@ class Arena{
  /* draw one frame of pictures, as seen by camera c, onto both screens */
  shoot(ren,c){const v=this.vp.map(p=>p.visible);this.vp.forEach(p=>p.visible=false);const o=ren.getRenderTarget();ren.setRenderTarget(this.rt);ren.render(this.scene,c);ren.setRenderTarget(o);this.vp.forEach((p,i)=>p.visible=v[i])}
  lights(){
-  const S=this.scene;S.add(this.hemi=new THREE.HemisphereLight('#ffe6da','#1a7f82',.42));
-  const k=this.key=new THREE.DirectionalLight('#fff2e2',1.55);k.position.set(4.5,13,6.5);k.target.position.set(0,0,0);k.castShadow=true;k.shadow.mapSize.set(this.hi?2048:1024,this.hi?2048:1024);const c=k.shadow.camera;c.left=-8;c.right=8;c.top=9;c.bottom=-9;c.near=4;c.far=26;k.shadow.bias=-.0006;k.shadow.normalBias=.02;k.shadow.radius=3;S.add(k);S.add(k.target);
-  const b=this.back=new THREE.DirectionalLight('#ff9d7a',.7);b.position.set(-6,7,-9);S.add(b);
+  const S=this.scene;S.add(this.hemi=new THREE.HemisphereLight('#ffeee4','#1f8a8c',.44));
+  const k=this.key=new THREE.DirectionalLight('#fff1de',1.68);k.position.set(4.5,13,6.5);k.target.position.set(0,0,0);k.castShadow=true;k.shadow.mapSize.set(this.hi?2048:1024,this.hi?2048:1024);const c=k.shadow.camera;c.left=-7.6;c.right=7.6;c.top=8.6;c.bottom=-8.6;c.near=4;c.far=26;k.shadow.bias=-.0005;k.shadow.normalBias=.018;k.shadow.radius=2.4;S.add(k);S.add(k.target);
+  const b=this.back=new THREE.DirectionalLight('#ffa684',.95);b.position.set(-6,7,-9);S.add(b);
   // truss, lamps, beams
   const tr=new THREE.MeshStandardMaterial({color:'#5b3a4d',metalness:.6,roughness:.4});const bar=(x,y,z,l,r)=>{for(const o of[-.22,.22]){const m=new THREE.Mesh(new THREE.BoxGeometry(l,.07,.07),tr);m.position.set(x,y+o,z);m.rotation.y=r;S.add(m)}};
   bar(0,10.4,-8,19,0);bar(0,10.4,8,19,0);bar(-9.4,10.4,0,16,Math.PI/2);bar(9.4,10.4,0,16,Math.PI/2);

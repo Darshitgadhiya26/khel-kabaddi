@@ -97,7 +97,7 @@ const PHYS={N,PART,closest,hit:[],
   PHYS.land=0;if(rb&&rb.f.body&&rb.f.body.on&&R.st==='tackled'){const b=rb.f.body,y=(b.x[1]+b.x[4]+b.x[7]+b.x[10])/4;if(!b.dn&&y<.3){b.dn=1;PHYS.land=1}}else if(rb&&rb.f.body)rb.f.body.dn=0;
  },
  /* give the lying bodies' real resting place back to the match */
- sync(L){for(const e of L){const b=e.f.body;if(b&&b.on&&b.own){const x=(b.x[0]+b.x[3])*.5,z=(b.x[2]+b.x[5])*.5;e.p.x=x;e.p.z=z}}},
+ sync(L){for(const e of L){const b=e.f.body;if(b&&b.on&&b.own){const x=(b.x[0]+b.x[3])*.5,z=(b.x[2]+b.x[5])*.5,s=e.f.sh||(e.f.sh=[0,0]);s[0]+=x-e.p.x;s[1]+=z-e.p.z;e.p.x=x;e.p.z=z}}},
  shove(f,dx,dy,dz,top){const b=f.body;if(!b||!b.on)return;for(let i=0;i<N;i++){const u=top&&(i<2||i>8)?.25:1;b.v[i*3]+=dx*u;b.v[i*3+1]+=dy*u;b.v[i*3+2]+=dz*u}}
 };
 window.PHYS=PHYS;

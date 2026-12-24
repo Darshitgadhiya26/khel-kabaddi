@@ -19,7 +19,7 @@ const G=window.GAME={mode:'load',m:null,ts:1,eye:0,time:0};
 let ren,scene,cam,arena,figs=[],refs=[],env,hi=cfg.gfx==='high'||(cfg.gfx==='auto'&&!touchy&&!weak),W=1,H=1,port=false,prMax=1;
 
 /* ---------- boot ---------- */
-const lite=()=>cfg.gfx==='smooth';
+let LODS=[];const lite=()=>cfg.gfx==='smooth';
 const wait=()=>new Promise(r=>{let d=0;const f=()=>{if(!d){d=1;r()}};requestAnimationFrame(()=>setTimeout(f,0));setTimeout(f,120)});
 const prog=async(t,v)=>{$('#lt').textContent=t;$('#lb').style.setProperty('--v',v+'%');await wait()};
 async function boot(){
@@ -31,10 +31,10 @@ async function boot(){
  // soft studio reflections for skin and mat
  {const s=new THREE.Scene(),b=(c,x,y,z,w,h,i)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(i),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);s.add(m)};s.background=new THREE.Color('#2b1020');b('#fff0dd',0,9,-5,14,2,5);b('#fff0dd',0,9,5,14,2,5);b('#ff8d66',-10,4,0,8,4,1.4);b('#58c7c9',0,-6,0,20,20,.5);const p=new THREE.PMREMGenerator(ren);env=p.fromScene(s,.04).texture;scene.environment=env}
  await prog('Filling the stands',34);arena=new Arena(scene,hi);arena.calm=still;if(CR.d.mat)arena.setMat(CR.d.mat);arena.onRocket=b=>{if(G.mode==='play'||G.mode==='res')SND.fx(b?'boom':'rocket')};
- await prog('Warming up the athletes',62);const geo=FIG.sculpt(hi?.017:lite()?.027:.0225);for(let i=0;i<14;i++){const f=new FIG.Figure(geo,env,true);figs.push(f);scene.add(f.root)}
+ await prog('Warming up the athletes',62);FIG.folds(!lite()&&!(weak&&cfg.gfx!=='high'));const geo=FIG.sculpt(hi?.017:lite()?.027:.0225),far=FIG.sculpt(.038);LODS=hi?[geo,FIG.sculpt(.025),far]:[geo,far];for(let i=0;i<14;i++){const f=new FIG.Figure(geo,env,true);figs.push(f);scene.add(f.root)}
  const rt={id:9,tag:'REF',a:'#f4eee6',b:'#241420'};for(let i=0;i<3;i++){const f=new FIG.Figure(geo,env,true);f.dress(rt,{i,name:'Referee',num:'',pow:.5});scene.add(f.root);refs.push({f,p:{id:20+i,x:i===2?0:i?6.2:-6.2,z:i===2?-7.3:0,vx:0,vz:0,yaw:i===2?0:i?-Math.PI/2:Math.PI/2,st:i===1?'talk':'fold',act:null}})}refs[0].p.x=-5.64;
  for(let t=0;t<2;t++){const f=new FIG.Figure(geo,env,true),s=t?-1:1;scene.add(f.root);cos.push({f,t,s,p:{id:23+t,x:CX,z:s*2.6,vx:0,vz:0,yaw:Math.PI/2,st:'fold',cel:null,act:null},u:0})}
- {const g2=FIG.sculpt(hi?.027:.033);for(let t=0;t<2;t++)subF.push([...Array(hi?5:3)].map((_,k)=>{const f=new FIG.Figure(g2,env,false),s=t?-1:1;scene.add(f.root);return{f,p:{id:40+t*5+k,team:null,x:-KE.SEAT.x,z:s*(KE.SEAT.z+k*KE.SEAT.gap),vx:0,vz:0,yaw:-Math.PI/2,st:'sit',act:null}}}))}
+ {const g2=hi?LODS[1]:far;for(let t=0;t<2;t++)subF.push([...Array(hi?5:3)].map((_,k)=>{const f=new FIG.Figure(g2,env,false),s=t?-1:1;scene.add(f.root);return{f,p:{id:40+t*5+k,team:null,x:-KE.SEAT.x,z:s*(KE.SEAT.z+k*KE.SEAT.gap),vx:0,vz:0,yaw:-Math.PI/2,st:'sit',act:null}}}))}
  vcam=new THREE.PerspectiveCamera(24,2.48,.1,90);benches();markers();
  await prog('Switching on the floodlights',88);bind();size();addEventListener('resize',size);demo();ren.compile(scene,cam);{const f=figs[0];f.fd=.5;f.seen(true,.001);ren.compile(scene,cam);f.seen(true,1,true)}try{vcam.position.set(10,4.6,0);vcam.lookAt(0,.5,0);arena.shoot(ren,vcam)}catch(e){G.noVid=true}
  SND.set({voice:cfg.voice,sfx:cfg.sfx,music:cfg.music});SND.onLine=caption;applyCfg();
@@ -84,7 +84,7 @@ function demo(){G.on=(n,e)=>{if(n==='end'&&(e.pts||e.dpts)){excite(.8);if(e.dpts
 const sco=m=>m.so?m.so.s:m.score;
 function board(){const m=G.m;if(!m)return;if(m.so){arena.show(m.teams[0],m.teams[1],m.so.s,m.golden?'GOLDEN RAID':'TIE-BREAKER');return}if(m.o.endless){arena.show(m.teams[0],{a:'#34122a',tag:'BEST'},[num(m.score[0]),num(Math.max(CR.d.best,m.score[0]))],'WAVE '+m.wave);return}arena.show(m.teams[0],m.teams[1],m.score,m.golden?'SUDDEN DEATH':m.half===1?'FIRST HALF':'SECOND HALF')}
 function startMatch(o){SND.start();SND.hush();SND.music(false);G.last=o;G.toQ=G.subQ=false;$('#tob').classList.add('hide');G.train=null;$('#coach').classList.add('hide');G.prize=[];G.grew=null;G.tipAt=-99;G.tipL='';tipOff();
- const plainT=t=>({...t,cap:t.star.i}),T=o.two||o.fair?o.teams.map(plainT):[CR.mine(o.teams[0]),CR.rival(o.teams[1],o.teams[0].id,o.level)],wk=!!o.walkout&&!still;TALK.stop();P2.off();arena.setVenue(o.venue??o.teams[0].id,TEAMS[o.venue??o.teams[0].id].city);
+ G.bond=[];const plainT=t=>({...t,cap:t.star.i}),T=o.two||o.fair?o.teams.map(plainT):[CR.mine(o.teams[0]),CR.rival(o.teams[1],o.teams[0].id,o.level)],wk=!!o.walkout&&!still;TALK.stop();P2.off();arena.setVenue(o.venue??o.teams[0].id,TEAMS[o.venue??o.teams[0].id].city);
  G.on=onEvent;G.mode='play';newMatch({toss:!o.endless,...o,teams:T,walkout:wk});P2.two(!!o.two);G.m.tk={caught:{},breath:0,last:null};show('play');hudTeams();G.paused=false;excite(.7);SND.fx('dhol',12,.8);TALK.start(G.m,wk);arena.wave();
  G.hello=()=>toast(o.title||'First half',o.sub||`${o.teams[0].name} v ${o.teams[1].name}, ${KE.LEVEL[o.level].name.toLowerCase()}`,'#fff6ea');if(!wk)G.hello()}
 /* a quick match opens with the walk-out once per visit; season and cup matches always do */
@@ -94,6 +94,9 @@ let exT=.3;const excite=x=>{exT=Math.max(exT,x)};
 function onEvent(n,e){
  const m=G.m,mine=m.isUserRaid(),X=(x,l)=>{excite(x);SND.cheer(x,l)};
  track(n,e,mine);
+ /* blows are felt: bodies jolt the way they were hit */
+ if(e){const F=p=>p&&figs[p.id],kn=(p,q,w)=>{const f=F(p);if(f&&q)f.knock(p.x-q.x,p.z-q.z,w)};
+  if(n==='touch'){kn(e.p,e.raider,e.how==='frog'?0:e.how==='hand'||e.how==='run'?1.5:2);if(e.how==='frog')F(e.p).im[5]+=2.2}else if(n==='hold'){const w=cl(e.J/110,1,3);kn(e.raider,e.p,w);kn(e.p,e.raider,w*.45)}else if(n==='join')kn(m.raider,e.p,1.5);else if(n==='dash')kn(m.raider,e.p,3);else if(n==='bump')kn(e.p,e.raider,3);else if(n==='escape')m.active(1-m.turn).forEach(p=>{if(hyp(p.x-m.raider.x,p.z-m.raider.z)<1.3)kn(p,m.raider,2.2)});else if(n==='miss'&&F(e.p))F(e.p).knock(Math.sin(e.p.yaw),Math.cos(e.p.yaw),1.3)}
  switch(n){
   case'walk':arena.jets(3.8,[[-7.25,1.5],[7.25,-1.5]]);arena.led('HERE THEY COME','#b3261c');G.wkS=0;G.cut=true;break;
   case'sub':{const T=m.teams[e.t];const w=e.was,o=subF[e.t][e.k]||subF[e.t][subF[e.t].length-1];wear(figs[e.p.id],T,man(e.p));if(w){e.p.jmp=true;e.p.seen=true;if(o&&o.f.wk){wear(o.f,T,man(m.bench[e.t][e.k]),true);Object.assign(o.p,{x:w.x,z:w.z,yaw:w.yaw,vx:0,vz:0,st:'idle',way:null,v:0});o.go=o.jm=true}}seats(e.t,T,m.bench[e.t].map(man));if(e.t||G.mode==='play'&&m.phase!=='timeout')chip(`${e.p.name} on for ${e.off.name}`,e.t?'':'ok');if(e.t===0&&m.tk)m.tk.sub=(m.tk.sub||0)+1;break}
@@ -113,9 +116,9 @@ function onEvent(n,e){
   case'wave':break;
   case'baulk':chip('Baulk line crossed','ok');if(mine)SND.fx('tick');break;
   case'bonus':pop(e.p,'Bonus');SND.fx('score');X(.5,1);break;
-  case'touch':SND.fx('slap');buzz(35);pop(e.p,'Touch');puff(e.p.x,e.p.z,5,.6);X(.6,1.2);if(mine&&e.n===1&&!m.o.train&&!(G.starT&&G.starT.t>.2))toast('Get home','Cross the midline to bank it','#0f8b8d',1);break;
+  case'touch':SND.fx('slap');buzz(35);pop(e.p,(TECH[e.how]||['Touch'])[0]);if(TECH[e.how]&&(mine||m.o.two)){SND.fx('ready');excite(.7);if(e.how==='frog'){G.slow=.4;puff(e.raider.x,e.raider.z,8,.8)}}puff(e.p.x,e.p.z,5,.6);X(.6,1.2);if(mine&&e.n===1&&!m.o.train&&!(G.starT&&G.starT.t>.2))toast('Get home','Cross the midline to bank it','#0f8b8d',1);break;
   case'strike':SND.fx('whoosh');break;
-  case'evade':{SND.fx('whoosh');pop(e.raider,{jump:'Lion jump',dubki:'Dubki',dodge:'Dodge'}[e.how]);X(.75,1.4);puff(e.p.x,e.p.z,8);if(mine||m.sel===e.p){G.slow=.55;SND.fx('slow');buzz(20)}G.wow=true}break;
+  case'evade':{SND.fx('whoosh');pop(e.raider,{jump:'Lion jump',frog:'Frog jump',dubki:'Dubki',dodge:'Dodge'}[e.how]);X(.75,1.4);puff(e.p.x,e.p.z,8);if(mine||m.sel===e.p){G.slow=.55;SND.fx('slow');buzz(20)}G.wow=true}break;
   case'miss':SND.fx('thud');puff(e.p.x,e.p.z,8);break;
   case'dash':SND.fx('grab');buzz(60);G.shake=.25;break;
   case'hold':if(mine&&m.tk){m.tk.caught[e.n]=(m.tk.caught[e.n]||0)+1;m.tk.last=e.n}SND.fx('grab');buzz([50,30,50]);G.hit=still?0:.09;G.shake=cl(e.J/700,.2,.45);puff(e.raider.x,e.raider.z,8);X(.8,2.4);G.held=true;btns();break;
@@ -124,6 +127,8 @@ function onEvent(n,e){
   case'lowbreath':SND.fx('heart');break;
   case'timelow':break;
   case'nobreath':SND.fx('tick');break;
+  case'mood':if(G.mode==='play'&&!m.o.train)setTimeout(()=>{if(G.m===m&&G.mode==='play')chip(e.k>0?`${e.p.name} is full of confidence`:`${e.p.name} is losing confidence`,e.p.team?'':e.k>0?'gold':'')},700);break;
+  case'read':chip(`They are reading your ${RD[e.k]||'moves'}. Mix it up`,'');G.readN=(G.readN||0)+1;break;
   case'switch':SND.fx('tick');break;
   case'end':onEnd(e);break;
   case'half':SND.hush();SND.fx('whistle',.9);setTimeout(()=>G.mode==='play'&&results(false),1100);break;
@@ -133,7 +138,7 @@ function onEvent(n,e){
    const u=e.win,lvl=m.o.level;if(m.o.two){e.gold=false;X(1,5);G.gold=null;const w=u<0?1:0;m.P.forEach(p=>{if(p.team===w)p.cel=p===e.mvp?'twirl':['flex','point','roar','twirl',null][p.i%5]});arena.fire([m.teams[w].a,'#ffc53d'],w?1:-1,15,.32);setTimeout(()=>G.m===m&&G.mode==='play'&&results(true,e),3600);break}X(1,5);let gold=false;G.out=null;
    if(G.sea){G.out=CR.record(m.score,u,[...m.men(0).map(p=>({t:m.teams[0].id,sq:p.sq,r:p.raidPts,k:p.tackPts})),...m.men(1).map(p=>({t:m.teams[1].id,sq:p.sq,r:p.raidPts,k:p.tackPts}))]);if(G.out.over)(G.out.over.aw||[]).forEach(a=>a.mine&&tro(a.o==='r'?'topr':'topt'));gold=!!(G.out.over&&G.out.over.reached==='champion');G.prize.push(['Season match',G.out.coins])}
    else{const c=Math.round(((u>0?40:u?12:20)+m.score[0])*CR.MUL[lvl]);CR.earn(c);G.prize.push([u>0?'Match won':'Match played',c]);if(G.cup&&cup&&cup.round===2&&u>0){gold=true;const cc=Math.round(400*CR.MUL[lvl]);CR.earn(cc);G.prize.push(['Khel Cup',cc])}}
-   G.grew=CR.grow(TEAMS.find(t=>t.id===m.teams[0].id)||m.teams[0],m.men(0));G.lvl=CR.addXp((20+m.score[0]+(u>0?30:0))*CR.MUL[lvl]);CR.d.played++;
+   G.grew=CR.grow(TEAMS.find(t=>t.id===m.teams[0].id)||m.teams[0],m.men(0));G.bond=m.teams[0].pairs?CR.bond(m.teams[0],m.tog,m.togN,m.men(0)):[];G.lvl=CR.addXp((20+m.score[0]+(u>0?30:0))*CR.MUL[lvl]);CR.d.played++;
    if(u>0){tro('win');if(lvl===2)tro('hard');if(lvl===3)tro('extreme');if(G.cup&&cup&&cup.round===2)tro('cup')}if(G.out&&G.out.over&&G.out.over.reached==='champion')tro('season');if(CR.d.streak>=7)tro('streak7');P2.done(m,e);
    const w=u<0?1:0,CE=['flex','point','roar','twirl',null];if(u)m.P.forEach(p=>{if(p.team===w)p.cel=p===e.mvp?(gold?'lift':'twirl'):CE[p.i%5]});G.gold=gold?e.mvp:null;
    if(u>0||(G.cup&&u<0))arena.fire([m.teams[w].a,'#ffc53d','#fff0d0',m.teams[w].b],w?1:-1,gold?26:15,.32);if(u>0)arena.jets(gold?6:3);
@@ -144,7 +149,7 @@ function onEvent(n,e){
 /* everything the daily challenge can count */
 function track(n,e,mine){if(G.train||G.m.o.two)return;
  const P=(ev,k,set)=>CR.event(ev,k,set).forEach((w,i)=>{G.prize.push([w.text,w.coins]);setTimeout(()=>{if(G.mode==='play'){toast(w.text==='All three missions'?'All missions done':'Mission done',`${w.text}: +${w.coins} coins`,'#ffc53d');SND.fx('score');SND.fx('ready')}},900+i*1700)});
- if(n==='touch'&&mine){P('touch');if(/toe|back|sting/.test(e.how))P('kick')}else if(n==='evade'&&mine)P(e.how);else if(n==='bonus'&&mine)P('bonus');else if(n==='star'&&!e.p.team)P('star');else if(n==='wave')P('wave',e.n,true);
+ if(n==='touch'&&mine){P('touch');if(/toe|back|sting|tip/.test(e.how))P('kick')}else if(n==='evade'&&mine)P(e.how==='frog'?'jump':e.how);else if(n==='bonus'&&mine)P('bonus');else if(n==='star'&&!e.p.team)P('star');else if(n==='wave')P('wave',e.n,true);
  else if(n==='end'){if(!mine&&e.dpts)P('tackle',e.dpts);if(mine&&e.superRaid)P('super');if(e.allout===1)P('allout');if(mine&&e.superRaid)tro('super');if(e.allout===1)tro('allout');if(mine&&e.super10)tro('super10');if(!mine&&e.high5)tro('high5');CR.flush()}
  else if(n==='full'&&!G.run){P('match');if(G.m.tk&&G.m.tk.to)P('timeout');if(e.win>0){if(G.m.o.level>0)P('win');if(G.sea)P('season');if(G.m.tk&&G.m.tk.sub>1)P('sub',2,true)}CR.flush()}}
 function tro(id){const t=CR.trophy(id);if(!t)return;G.prize&&G.prize.push(['Trophy: '+t.name,t.coins]);setTimeout(()=>{if(G.mode==='play'){toast('Trophy won',`${t.name}: +${t.coins} coins`,'#ffc53d');SND.fx('star')}},1500)}
@@ -253,6 +258,8 @@ function labels(dt){
  if(live&&m.phase==='raid'){let k=0;for(const p of m.P){const a=p.act;if(!a||!KE.HOLD[a.n]||p.team===m.turn)continue;const Z=KE.HOLD[a.n],q=arcs[k++];if(!q)break;q.visible=true;q.position.set(p.x,.02+k*.002,p.z);q.rotation.set(-Math.PI/2,0,p.yaw+Math.PI);const f=a.ph==='wind'?cl(a.t/a.w,.15,1):1;q.scale.setScalar((Z.range+.35)*f);q.material.color.set(Z.as?'#ffb21e':'#ff3d22');q.material.opacity=.25+f*.35;
    if(a.ph==='wind'&&m.isUserRaid()&&cfg.hints&&a.t>=a.w*(m.L.hint||0)&&(!h||hyp(p.x-m.raider.x,p.z-m.raider.z)<h.d)){const d=hyp(p.x-m.raider.x,p.z-m.raider.z);if(d<2.9)h={p,b:Z.beat,d}}}}
  if(h){G.call=h.b;const t={jump:'Jump!',dubki:'Duck!',dodge:'Dodge!'}[h.b];if(hinT.textContent!==t)hinT.textContent=t;place(hinT,h.p.x,2.15,h.p.z)}else hinT.style.display='none';
+ /* the same three buttons turn into the advanced touches when the moment is right */
+ {const r=m.raider,on=G.mode==='play'&&m.phase==='raid'&&m.isUserRaid()&&!m.o.two&&r;if(!on||!r.act)put('tq',on?m.pick(r,'hand')+' '+m.pick(r,'kick')+' '+m.pick(r,'jump'):'',v=>{if(!v)return;const q=v.split(' ');['hand','kick','jump'].forEach((n,i)=>{const b=$(`#btns [data-n=${n}]`),k=q[i];if(!b||b.dataset.k===k)return;b.dataset.k=k;const t=TECH[k];b.classList.toggle('tq',!!t);b.querySelector('svg').innerHTML=IC[k]||IC[n];b.children[1].textContent=t?t[1]:SET.raid.find(s=>s[1]===n)[2]})})}
  put('call',G.call,v=>$$('#btns button').forEach(b=>b.classList.toggle('call',!!v&&b.dataset.n===v)));
  for(let i=pops.length;i--;){const o=pops[i];o.t+=dt;if(o.t>1.1){o.d.remove();pops.splice(i,1)}else{place(o.d,o.p.x,2.55+o.t*.7,o.p.z,o.t<.12?1.5-o.t*4:1);o.d.style.opacity=o.t>.8?(1.1-o.t)/.3:1}}
  ringS.visible=!!me&&live;if(me){ringS.position.set(me.x,.016,me.z);const s=1+Math.sin(G.time*6)*.04;ringS.scale.set(s,s,s)}
@@ -261,7 +268,11 @@ function labels(dt){
 }
 
 /* ---------- controls ---------- */
-const IC={hand:'<path d="M9 17V8a2 2 0 0 1 4 0V5a2 2 0 0 1 4 0v3a2 2 0 0 1 4 0v9c0 5-3 8-7 8s-6-2-8-6l-2-4a2 2 0 0 1 3-2z"/>',kick:'<path d="M5 5l5 9 9 1 5 5M10 14l-5 10M19 15l5-6"/>',dubki:'<path d="M4 7h20M14 11v10M9 17l5 5 5-5"/>',jump:'<path d="M4 23h20M14 18V6M9 11l5-5 5 5"/>',dodge:'<path d="M4 9h15l-5-5M24 19H9l5 5"/>',eye:'<path d="M3 14s4-7 11-7 11 7 11 7-4 7-11 7S3 14 3 14z"/><circle cx="14" cy="14" r="3"/>',block:'<path d="M5 6v11l9 7 9-7V6l-9-2z"/>',ankle:'<path d="M12 3v13l-4 4v4h13v-3l-6-3V3M4 13l5 3-5 3"/>',chain:'<path d="M12 9H8a5 5 0 0 0 0 10h4M16 9h4a5 5 0 0 1 0 10h-4M10 14h8"/>',dash:'<path d="M4 9h8M2 14h9M4 19h8M15 5l9 9-9 9"/>',star:'<path fill="currentColor" stroke="none" d="M14 2l3.700 8 8.800 1-6.500 6 1.700 8.700-7.700-4.400-7.700 4.400L8 17l-6.500-6 8.800-1z"/>',switch:'<path d="M5 11a9 9 0 0 1 17-2M23 4v6h-6M23 17a9 9 0 0 1-17 2M5 24v-6h6"/>'};
+const IC={hand:'<path d="M9 17V8a2 2 0 0 1 4 0V5a2 2 0 0 1 4 0v3a2 2 0 0 1 4 0v9c0 5-3 8-7 8s-6-2-8-6l-2-4a2 2 0 0 1 3-2z"/>',kick:'<path d="M5 5l5 9 9 1 5 5M10 14l-5 10M19 15l5-6"/>',dubki:'<path d="M4 7h20M14 11v10M9 17l5 5 5-5"/>',jump:'<path d="M4 23h20M14 18V6M9 11l5-5 5 5"/>',run:'<circle cx="17" cy="4.500" r="2.500"/><path d="M26 9l-7 1-4 7 4 4-1 5M15 17l-4 5H5M18 10l-7-1-4 4M2 9h4M1 17h5"/>',tip:'<circle cx="7" cy="6" r="2.500"/><path d="M7 11l1 7 9 2 9 3M8 18l-3 6h5M7 12l6 2"/>',frog:'<path d="M4 24c0-6 3-9 7-9s7 3 7 9M5 13C7 4 17 2 23 11M23 4v7h-7"/>',dodge:'<path d="M4 9h15l-5-5M24 19H9l5 5"/>',eye:'<path d="M3 14s4-7 11-7 11 7 11 7-4 7-11 7S3 14 3 14z"/><circle cx="14" cy="14" r="3"/>',block:'<path d="M5 6v11l9 7 9-7V6l-9-2z"/>',ankle:'<path d="M12 3v13l-4 4v4h13v-3l-6-3V3M4 13l5 3-5 3"/>',chain:'<path d="M12 9H8a5 5 0 0 0 0 10h4M16 9h4a5 5 0 0 1 0 10h-4M10 14h8"/>',dash:'<path d="M4 9h8M2 14h9M4 19h8M15 5l9 9-9 9"/>',star:'<path fill="currentColor" stroke="none" d="M14 2l3.700 8 8.800 1-6.500 6 1.700 8.700-7.700-4.400-7.700 4.400L8 17l-6.500-6 8.800-1z"/>',switch:'<path d="M5 11a9 9 0 0 1 17-2M23 4v6h-6M23 17a9 9 0 0 1-17 2M5 24v-6h6"/>'};
+const RD={hand:'hand touch',toe:'kick',back:'back kick',run:'running touch',tip:'toe touch',frog:'frog jump',jump:'jump',dubki:'dubki',dodge:'dodge'};
+/* confidence and chemistry in words */
+const CF=v=>v>.5?['High',2]:v>.15?['Good',1]:v>=-.15?['Steady',0]:v>-.45?['Shaky',-1]:['Low',-2],cfI=v=>{const[c,k]=CF(v);return`<i class="cf k${k<0?'m'+-k:k}" title="Confidence: ${c}">${c}</i>`},pips=(n,of=4)=>`<i class="pp" aria-hidden="true">${Array.from({length:of},(_,i)=>`<b class="${i<n?'on':''}"></b>`).join('')}</i>`;
+const TECH={run:['Running touch','Run tag'],tip:['Toe touch','Toe'],frog:['Frog jump','Frog']};
 const KL={},kl=k=>k.length===1?KL['Key'+k]||k:k;
 const SET={raid:[['m','hand','Touch','J'],['b','kick','Kick','K'],['c','dubki','Dubki','L'],['d','jump','Jump','Space'],['e','dodge','Dodge','I'],['f','eye','Focus','E'],['g','star','Star','F']],def:[['m','block','Block','J'],['b','ankle','Ankle','K'],['c','chain','Chain','L'],['d','dash','Dash','Space'],['f','switch','Switch','E'],['g','star','Star','F']]};
 let bmode='';function btns(){const m=G.m,k=m&&!m.isUserRaid()?'def':'raid';if(k===bmode)return;bmode=k;delete memo.stb;setTimeout(P2.layout,0);$('#btns').innerHTML=SET[k].map(([c,n,l,kb])=>`<button class="${c}" data-n="${n}" aria-label="${l}"><svg viewBox="0 0 28 28">${IC[n]}</svg><span>${l}</span><kbd>${kl(kb)}</kbd></button>`).join('')}
@@ -280,7 +291,7 @@ function doAct(n){
 /* a tap between raids moves the match along */
 function skip(){const m=G.m;if(m.phase==='post'){const long=m.last&&m.last.tacklers.length?1.5:.8;if(m.pt<long||G.rvw||m.last&&(m.last.call&&m.snap&&P2.asking||m.last.why==='foul'||m.last.allout>=0&&m.pt<3))return false;G.repAt=0;m.wait=false}if(!m.skip())return false;SND.fx('ui');return true}
 const keys={},joy={id:null,x:0,y:0,sp:false};
-const KM={raid:{KeyJ:'hand',KeyZ:'hand',KeyK:'kick',KeyX:'kick',KeyL:'dubki',KeyC:'dubki',Space:'jump',KeyI:'dodge',KeyV:'dodge',KeyE:'eye',KeyQ:'eye',KeyF:'star'},def:{KeyJ:'block',KeyZ:'block',KeyK:'ankle',KeyX:'ankle',KeyL:'chain',KeyC:'chain',Space:'dash',KeyE:'switch',KeyQ:'switch',KeyF:'star'}};
+const KM={raid:{KeyJ:'hand',KeyZ:'hand',KeyK:'kick',KeyX:'kick',KeyL:'dubki',KeyC:'dubki',Space:'jump',KeyI:'dodge',KeyV:'dodge',KeyE:'eye',KeyQ:'eye',KeyF:'star',KeyH:'run',KeyU:'tip',KeyN:'frog'},def:{KeyJ:'block',KeyZ:'block',KeyK:'ankle',KeyX:'ankle',KeyL:'chain',KeyC:'chain',Space:'dash',KeyE:'switch',KeyQ:'switch',KeyF:'star'}};
 function bind(){
  const root=document.documentElement;root.classList.toggle('keys',!touchy);
  addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const c=e.code;if(!touchy||c.startsWith('Key')||c.startsWith('Arrow'))root.classList.add('keys');
@@ -325,12 +336,13 @@ function input(dt){
 }
 
 /* ---------- camera ---------- */
-const CAMS=[['Classic','classic'],['TV side','tv'],['High','high'],['Close','close']],camN=()=>(CAMS.find(c=>c[1]===cfg.cam)||CAMS[0])[0];
+const CAMS=[['Classic','classic'],['TV side','tv'],['High','high'],['Close','close'],['Team back','back']],camN=()=>(CAMS.find(c=>c[1]===cfg.cam)||CAMS[0])[0];
 function nextCam(){const i=CAMS.findIndex(c=>c[1]===cfg.cam);cfg.cam=CAMS[(i+1)%CAMS.length][1];store.set('cfg',cfg);G.cut=true;va=null;SND.fx('ui');chipT={t:'Camera: '+camN(),k:'cam',u:G.time+1.8}}
 /* the player's own choice of angle while a raid is on. Returns null for the classic view */
 const aoShot=m=>m.last&&m.last.allout>=0&&m.pt>1.35;
 function angle(m){
  if(m.o.two&&!G.rep&&/raid|pre|struggle|post/.test(m.phase)&&!aoShot(m))return P2.cam(m,port);const c=cfg.cam,r=m.raider,s=m.sel||r,ph=m.phase,u=m.isUserRaid();if(!r||G.rep||c==='classic'||ph==='post'&&aoShot(m)||!/raid|pre|struggle|post/.test(ph))return null;
+ if(c==='back')return backCam(r,s,ph,port);
  if(ph==='struggle'||ph==='post'){const dn=ph==='struggle'||m.last.out&&m.last.tacklers.length;
   if(c==='tv')return{a:1.45,q:port?6.4:5,y:port?3.4:2.3,ty:.6,f:port?52:42,k:3.6};
   if(c==='high')return{a:.35,q:port?3.4:2.7,y:port?8:6,ty:.3,f:port?54:46,k:3.6};
@@ -338,6 +350,8 @@ function angle(m){
  if(c==='tv'){const z=(u?r.z:lerp(s.z,r.z,.6))*(port?.92:.8)+(m.s||0)*(port?.7:.3),x=(u?r.x:lerp(s.x,r.x,.5));return{x:port?10.4:9.5,y:port?5.6:4.2,z,tx:x*.4-(port?.2:.9),ty:port?.2:.45,tz:z,f:port?64:46,k:4.5}}
  if(c==='high'){const z=(u?r.z:lerp(s.z,r.z,.5))*.86,x=(u?r.x:lerp(s.x,r.x,.5))*.5;return{x,y:port?10:8.4,z:Math.min(8.7,z+(port?5:5.2)),tx:x*1.05,ty:0,tz:z-(port?1.2:.9),f:port?62:50,k:4.5}}
  return u||ph==='pre'&&u?{x:r.x+(port?.35:.62),y:port?2.35:1.95,z:r.z+(port?3.5:2.75),tx:r.x*.94+.12,ty:port?.95:1.05,tz:r.z-3.2,f:port?70:62,k:8}:{x:s.x+(port?.3:.6),y:port?2.5:2.05,z:s.z+(port?3.6:2.8),tx:lerp(s.x,r.x,.62),ty:.9,tz:Math.min(r.z,s.z-1.4),f:port?70:62,k:7}}
+/* from behind our own end line, high enough that nobody on the mat is hidden or out of the picture */
+function backCam(r,s,ph,tall){const z=lerp(r.z,0,.72),x=r.x*(tall?.06:.14),near=ph==='struggle'?.5:ph==='post'?.3:0;return tall?{x,y:10.4-near*1.6,z:12.6-near*1.4,tx:x+r.x*near*.5,ty:0,tz:z*.5+.75+near*r.z*.5,f:71-near*12,k:3}:{x,y:5.7-near*.5,z:12.4-near*1.2,tx:x*1.6+r.x*near*.6,ty:.2,tz:z*.5-.9+near*r.z*.5,f:44-near*9,k:3}}
 /* score each direction by how many standing bodies would block the shot, then ease round to the best */
 let va=null,vt=0;function clear(p,pref,dt){if(va===null){va=pref;vt=0}vt-=dt;if(vt<=0){vt=.5;let best=pref,bs=1e9;for(let i=-5;i<=5;i++){const a=pref+i*.3,sx=Math.sin(a),sz=Math.cos(a);let s=Math.abs(i)*.16+Math.abs(KE.wrap(a-va))*.35;for(const o of G.m.P){if(!o.on||o===p||o.st==='hold'||o.st==='pin'||o.st==='down')continue;const x=o.x-p.x,z=o.z-p.z,al=x*sx+z*sz,la=Math.abs(x*sz-z*sx);if(al>.5&&al<4.6)s+=Math.max(0,.75-la)*3}if(s<bs){bs=s;best=a}}G.va=best}va+=KE.wrap(G.va-va)*(1-Math.exp(-dt*2.4));G.m.view=va;return va}
 const cp={x:0,y:5,z:12,tx:0,ty:1,tz:0,f:50};
@@ -422,23 +436,26 @@ function frame(rt){
    if(G.mode==='play')input(rt);if(G.train)coachStep(dt);
    if(G.mode!=='sel'){const n=Math.max(1,Math.ceil(dt/.0125));for(let i=0;i<n;i++)m.step(dt/n)}
    const live=m.phase==='raid'||m.phase==='struggle';if(G.cut||G.snap)G.fcut=3;else if(G.fcut>0)G.fcut--;
-   const court=[];m.P.forEach((p,i)=>{const f=figs[i];
+   const court=[],wait2=(!hi||lite()||G.slowGpu)&&m.phase==='raid'&&G.mode==='play'&&!G.rep;m.P.forEach((p,i)=>{const f=figs[i];
     if(G.mode==='sel'){const s=i===0||i===7;f.root.visible=s;if(s)f.update({id:i,team:null,x:i?.78:-.78,z:0,vx:0,vz:0,yaw:i?-.42:.42,st:i?'fold':'talk',act:null},null,G.time,rt,G.snap);if(s){if(f.body)f.body.on=false;f.write()}return}
     f.vis=f.root.visible=!(m.o.train&&!p.on)&&!p.hide;if(!f.root.visible)return;const near=G.rep?hyp(p.x-cp.x,p.z-cp.z)<4.2:G.mode==='play'&&m.phase!=='struggle'&&m.phase!=='timeout'&&m.phase!=='walk'&&p!==m.raider&&p!==m.sel&&hyp(f.root.position.x-cp.x,f.root.position.z-cp.z)<1.5;if(near)f.root.visible=false;
-    if(!p.on&&!lingers(p,m))return bench(p,f,dt);p.bn=null;p.away=false;f.minY=0;const jm=G.snap||p.jmp;p.jmp=false;f.update(p,m,G.time,dt,jm);if(jm&&f.body)f.body.on=false,f.body.w=0;court.push({f,p});if(G.mode==='play'&&p!==m.raider&&p!==m.sel&&p.team===0&&!/post|struggle|walk|full|timeout/.test(m.phase)&&!near)f.root.visible=p.z<cp.z-1.9||hyp(p.x-cp.x,p.z-cp.z)>3.4;
+    if(!p.on&&!lingers(p,m))return bench(p,f,dt);p.bn=null;p.away=false;f.minY=0;const jm=G.snap||p.jmp;p.jmp=false;
+    // men waiting on their own half move little: on phones they are posed every other frame
+    if(wait2&&!jm&&p.team===m.turn&&p!==m.raider&&!(f.body&&f.body.on)&&(i+G.fN&1)){f.owe=(f.owe||0)+dt;f.skip=true}else{f.update(p,m,G.time,dt+(f.owe||0),jm);f.owe=0;f.skip=false}if(jm&&f.body)f.body.on=false,f.body.w=0;court.push({f,p});if(G.mode==='play'&&p!==m.raider&&p!==m.sel&&p.team===0&&!/post|struggle|walk|full|timeout/.test(m.phase)&&!near)f.root.visible=p.z<cp.z-1.9||hyp(p.x-cp.x,p.z-cp.z)>3.4;
     const gl=live&&p.touched&&p.team!==m.turn?.5+.3*Math.sin(G.time*10):0;const sg=G.starT&&G.starT.p===p||p.drive>0?.34+.16*Math.sin(G.time*22):0;if(sg)f.glow(sg,sg*.6,sg*.1);else f.glow(gl,gl*.25,gl*.12)});
    if(G.mode!=='sel')for(let i=0;i<14;i++)figs[i].seen(figs[i].root.visible,rt,G.fcut>0);else for(let i=0;i<14;i++){const f=figs[i],v=f.root.visible;f.seen(v,1,true)}
    if(G.starT&&(G.starT.t-=rt)<0)G.starT=null;
    if(G.gold&&m.phase==='full'){const f=figs[G.gold.id],J=f.J,h=arena.trophy;h.visible=m.pt>1.2;h.position.set((J[21]+J[24])/2,(J[22]+J[25])/2-.06,(J[23]+J[26])/2);h.rotation.y=f.root.rotation.y}
-   if(court.length){PHYS.step(court,m,dt);if(m.phase==='post')PHYS.sync(court);for(const c of court)c.f.write();if(PHYS.land&&G.mode==='play'){SND.fx('thud');G.shake=.4;buzz(90);puff(m.raider.x,m.raider.z,26,1.3)}}
+   if(court.length){PHYS.step(court,m,dt);if(m.phase==='post')PHYS.sync(court);for(const c of court)if(!c.f.skip)c.f.write();if(PHYS.land&&G.mode==='play'){SND.fx('thud');G.shake=.4;buzz(90);puff(m.raider.x,m.raider.z,26,1.3)}}
    G.snap=false;if(G.mode==='play'&&!G.rep&&(live||m.phase==='post'&&G.time<G.endT+.8))record();
    if(live){const r=m.raider,s=hyp(r.vx,r.vz);stepT-=dt*s;if(stepT<0&&s>1){stepT=1.25;SND.fx('step')}SND.chant(m.phase==='struggle'?.12:.32,.94+(1-m.breath/100)*.2)}
    if(!G.rep&&G.repAt&&G.time>G.repAt){G.repAt=0;if(m.phase==='post'&&buf.length>20&&!still)startReplay();else m.wait=false}
   }
-  const half=lite()&&(G.fN=(G.fN||0)+1)%2;if(!half)for(const c of cos)coachBody(c,m,lite()?dt*2:dt);
+  const eco=!hi||lite()||G.slowGpu,odd=eco&&(G.fN=(G.fN||0)+1)%2,half=lite()&&odd;if(!odd)for(const c of cos)coachBody(c,m,eco?dt*2:dt);
   if(later.length){const [o,T,p]=later.shift();wear(o.f,T,p,true);o.set=0}
   for(const L of subF)for(const[k,o]of L.entries()){if(o.go){const s=L===subF[1]?-1:1;if(leave(o.p,-KE.SEAT.x,s*(KE.SEAT.z+k*KE.SEAT.gap),dt)){o.go=false;o.end=1.2}}if(o.go||o.end>0){if(!o.go)o.end-=dt;o.f.minY=o.go?0:.58;o.f.update(o.p,null,G.time,dt,o.jm);o.jm=false;o.f.write();o.set=1}else if(o.f.wk&&!o.set){o.set=1;o.f.minY=.58;o.f.update(o.p,null,G.time,dt,true);o.f.write()}o.f.seen(!!o.f.wk&&G.mode!=='sel'&&!m.o.train&&!veil(o.p.x,o.p.z),rt,G.fcut>0)}
-  if(!half)for(const r of refs){const o=r.p;const dt=lite()?rt*ts*2:rt*ts;if(o.id<22){const z=m.phase==='timeout'?(m.toT?4.6:-4.6):cl(m.raider.z,-5.5,5.5)*.85,d=z-o.z;o.vz=cl(d*1.6,-2,2)*(Math.abs(d)>.35?1:0);o.z+=o.vz*dt}r.f.seen(!(o.id===21&&cfg.cam==='tv'&&G.mode==='play')&&G.mode!=='sel'&&hyp(o.x-cp.x,o.z-cp.z)>1.9&&(o.id===22||!veil(o.x,o.z)),rt,G.fcut>0);r.f.update(o,m,G.time,dt);r.f.write()}
+  if(!eco||odd)for(const r of refs){const o=r.p;const dt=eco?rt*ts*2:rt*ts;if(o.id<22){const z=m.phase==='timeout'?(m.toT?4.6:-4.6):cl(m.raider.z,-5.5,5.5)*.85,d=z-o.z;o.vz=cl(d*1.6,-2,2)*(Math.abs(d)>.35?1:0);o.z+=o.vz*dt}r.f.seen(!(o.id===21&&cfg.cam==='tv'&&G.mode==='play')&&G.mode!=='sel'&&hyp(o.x-cp.x,o.z-cp.z)>1.9&&(o.id===22||!veil(o.x,o.z)),rt,G.fcut>0);r.f.update(o,m,G.time,dt);r.f.write()}
+  detail()
  }
  exT=Math.max(G.mode==='play'?.32:.22,exT-rt*.16);arena.ex.value+=(exT-arena.ex.value)*(1-Math.exp(-rt*3.7));if((G.cr=(G.cr||0)-rt)<0){G.cr=.4;SND.crowd(exT)}
  arena.update(dt,rt);dustStep(dt);camera(rt||.0001);if(!G.paused)jumbo(rt);if(G.mode==='play'&&!G.rep){hud()}labels(dt);
@@ -448,7 +465,17 @@ function loop(t){
  // keep the frame rate up on slower phones by easing the resolution down
  if(raw<400&&!G.paused){fpsT+=raw;if(++fpsN>=50){const ms=fpsT/fpsN;fpsT=fpsN=0;if(ms>24)G.slowGpu=true;let p=G.pr||prMax;if(cfg.gfx!=='high'){if(ms>25&&p>.75)p=Math.max(.75,p*.86);else if(ms<17.5&&p<prMax)p=Math.min(prMax,p*1.06);if(ms>36&&p<=.8&&arena.key.castShadow){arena.key.castShadow=false;blob(true)}if(p!==(G.pr||prMax)){G.pr=p;size()}}}}
  if(!G.stop)requestAnimationFrame(loop)}
-function blob(v){G.blob=v;if(G.blobs){G.blobs.forEach(m=>m.visible=v);return}if(!v)return;G.blobs=[];const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),q=g.createRadialGradient(32,32,2,32,32,32);q.addColorStop(0,'rgba(0,0,0,.55)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);figs.concat(refs.map(r=>r.f)).forEach(f=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.3),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.012;G.blobs.push(m);f.root.add(m)})}
+/* a soft patch of shade under everybody, in one draw call. With real shadows it only darkens where the feet meet the mat; without them it is the shadow */
+let shade=null;const sM=new THREE.Matrix4(),sQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2),sV=new THREE.Vector3(),sS=new THREE.Vector3();
+function shadeUp(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),q=g.createRadialGradient(32,32,1,32,32,32);q.addColorStop(0,'rgba(0,0,0,1)');q.addColorStop(.45,'rgba(0,0,0,.5)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,64,64);
+ shade=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,opacity:.4,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),64);shade.frustumCulled=false;shade.renderOrder=1;shade.count=0;scene.add(shade)}
+function blob(v){G.blob=v;if(!shade)shadeUp();shade.material.opacity=v?.62:.4}
+/* after the camera has moved: pick each man's mesh by his size on the screen, and lay the shade */
+function detail(){if(!shade)shadeUp();const k=H*(G.pr||prMax)/(2*Math.tan(cp.f*Math.PI/360))*1.8,all=figs.concat(refs.map(r=>r.f),cos.map(c=>c.f));let n=0;
+ const put=(x,z,y,a)=>{const w=a*Math.max(.35,1-y*1.1);sM.compose(sV.set(x,.013,z),sQ,sS.set(w,w,1));shade.setMatrixAt(n++,sM)};
+ for(const f of all){if(!f.root.visible||f.fd===0)continue;const r=f.root.position;f.lod(k/Math.max(.5,hyp(r.x-cp.x,cp.y-1,r.z-cp.z)),LODS);if(G.blob)put(r.x,r.z,Math.max(0,f.gy-1),1.15);else for(const s of[0,1]){const q=f.foot[s];if(q.y<.5&&hyp(q.x-r.x,q.z-r.z)<1.4)put(q.x,q.z,Math.max(0,q.y)*2,.4)}}
+ for(const L of subF)for(const o of L)if(o.f.lod&&hi&&o.f.root.visible)o.f.lod(k/Math.max(.5,hyp(o.f.root.position.x-cp.x,cp.y-1,o.f.root.position.z-cp.z)),LODS.slice(1));
+ shade.count=n;shade.instanceMatrix.needsUpdate=true}
 
 /* ---------- screens ---------- */
 function show(n){if(n!=='play'){tipOff();P2.hide()}if(G.mode==='sheet'||G.mode==='sel'||G.mode==='menu')SND.music(true);else if(G.mode==='play'||G.mode==='train')SND.music(false);for(const s of['menu','sel','sheet','res'])$('#'+s).classList.toggle('hide',s!==n);const p=n==='play';$('#hud').classList.toggle('hide',!p);$('#ctl').classList.toggle('hide',!p);if(p){bmode='';btns();for(const k in memo)delete memo[k]}}
@@ -493,18 +520,18 @@ function selUI(){
 }
 function pickUI(e){
  const el=$('#pick'),rc=$('#rcard');rc.classList.add('hide');if(G.m.o.train){el.classList.add('hide');return}if(!e.user){el.classList.add('hide');const T=G.m.teams[1],p=e.raider;rc.style.cssText=tst(T);rc.innerHTML=`${crest(T)}<b>${p.num} ${esc(p.name)}</b><span>${num4(p).map((v,i)=>`${AT[i]} ${v}`).join(', ')}. ${['Very hard','Hard','Easier','Easy'][gr(p)]} to hold</span>`;rc.classList.remove('hide');return}const l=G.m.raidersList(0).slice(0,3);
- el.innerHTML=l.map(p=>`<button data-id="${p.id}" class="${p===e.raider?'on':''}">${esc(p.name)}<em style="font-size:14px">Points<span>${p.raidPts}</span>${num4(p).map((v,i)=>`${AT[i]}<span class="n4" style="--v:${v}%">${v}</span>`).join('')}Break free<span class="gr g${gr(p)}">${GR[gr(p)]}</span>Energy<span class="n4 en ${p.fit<.45?'lo':''}" style="--v:${p.fit*100}%">${Math.round(p.fit*100)}</span></em></button>`).join('');el.classList.remove('hide');
+ el.innerHTML=l.map(p=>`<button data-id="${p.id}" class="${p===e.raider?'on':''}">${esc(p.name)}<em style="font-size:14px">Points<span>${p.raidPts}</span>${num4(p).map((v,i)=>`${AT[i]}<span class="n4" style="--v:${v}%">${v}</span>`).join('')}Break free<span class="gr g${gr(p)}">${GR[gr(p)]}</span>Energy<span class="n4 en ${p.fit<.45?'lo':''}" style="--v:${p.fit*100}%">${Math.round(p.fit*100)}</span><span class="cfw">Mood ${cfI(p.cf)}</span></em></button>`).join('');el.classList.remove('hide');
  el.querySelectorAll('button').forEach(b=>b.onpointerdown=b.onclick=ev=>{ev.stopPropagation();const p=G.m.P[+b.dataset.id];if(G.m.phase!=='pre')return;const same=G.m.raider===p;G.m.pickRaider(p);G.m.formation();el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));SND.fx('ui');if(ev.type==='pointerdown')G.m.pt=Math.max(G.m.pt,G.m.preLen-.9)});
 }
 function pause(p){if(G.mode!=='play'||p&&(G.m.phase==='full'||G.m.phase==='half'))return;G.paused=p;if(p){if(G.rep)endReplay();SND.chant(0);const s=G.m;$('#sheet>div').innerHTML=`<h2 class="t" style="font-size:72px">Paused</h2>${G.train?'':`<p style="margin:0">${esc(s.teams[0].name)} ${s.score[0]}, ${esc(s.teams[1].name)} ${s.score[1]}</p>`}<button class="btn go" data-go="resume">Resume</button><button class="btn lt" data-go="again">Restart</button>${G.train||s.o.endless?'':`<button class="btn" style="background:var(--plum2)" data-go="${s.canSub(0)?'subs':'subsnext'}">${s.canSub(0)?'Substitutions':'Substitute after this raid'} (${s.subs[0]} left)</button>`}<button class="btn" style="background:var(--plum2)" data-go="moves">Moves</button><button class="btn" style="background:var(--plum2)" data-go="set">Settings</button><button class="btn" style="background:var(--plum2)" data-go="menu">Quit to menu</button>`;show('sheet')}else show('play')}
 function sheetOff(){const d=$('#sheet>div');d.oninput=d.onchange=d.onclick=null}
 function movesUI(){
  const p=(n,k,t)=>`<p><b>${n}</b><span>${t} <kbd>${kl(k)}</kbd></span></p>`;
- $('#sheet>div').innerHTML=top('Moves')+`<h3>Raiding</h3><div class="mv">${p('Touch','J','Fast hand tag. Aims at the nearest defender in front.')}${p('Kick','K','Longer reach, slower. Becomes a back kick when they are behind you.')}${p('Jump','Space','Leaps over an ankle hold. Swipe up.')}${p('Dubki','L','Ducks under a block or a chain. Swipe down.')}${p('Dodge','I','Sidesteps a dash. Swipe left or right.')}${p('Focus','E','Slows time for a moment. Costs breath.')}${p('Star move','F','Your star player only. Fills up as you score. '+esc(TEAMS[pickd.a].squad[TEAMS[pickd.a].star.i].name)+' has the '+esc(TEAMS[pickd.a].star.n)+'.')}${p('Sprint','Shift','Push the stick past its ring. Burns breath fast.')}</div>
+ $('#sheet>div').innerHTML=top('Moves')+`<h3>Raiding</h3><div class="mv">${p('Touch','J','Fast hand tag. Aims at the nearest defender in front.')}${p('Kick','K','Longer reach, slower. Becomes a back kick when they are behind you.')}${p('Jump','Space','Leaps over an ankle hold. Swipe up.')}${p('Dubki','L','Ducks under a block or a chain. Swipe down.')}${p('Dodge','I','Sidesteps a dash. Swipe left or right.')}${p('Focus','E','Slows time for a moment. Costs breath.')}${p('Running touch','H','Press Touch while you sprint. You tag a man on either side and keep running. An ankle hold bites harder at that speed.')}${p('Toe touch','U','Press Kick when they are just out of range. The longest reach, but slow, and a man who is backing off gets away. Caught on one leg, you are easy to hold.')}${p('Frog jump','N','Push towards a crouched defender and press Jump. You go over his back and tag him. If he stands up to block, he catches you in the air.')}${p('Star move','F','Your star player only. Fills up as you score. '+esc(TEAMS[pickd.a].squad[TEAMS[pickd.a].star.i].name)+' has the '+esc(TEAMS[pickd.a].star.n)+'.')}${p('Sprint','Shift','Push the stick past its ring. Burns breath fast.')}</div>
  <h3>Defending</h3><div class="mv">${p('Block','J','Grab the waist from close range.')}${p('Ankle','K','Long dive at the feet. Miss and you are on the mat.')}${p('Chain','L','Two defenders strike together. Wide reach, stronger hold.')}${p('Dash','Space','Shoulder charge. Can push the raider out of court.')}${p('Star move','F','If your star is a defender, this sends him in, wherever he stands.')}${p('Switch','E','Take over the defender nearest the raider.')}</div>
  <h3>Squad, energy and timeouts</h3><div class="mv"><p><b>Line-up</b><span>Every club has 12 players. Choose your seven on the Squad page before a match.</span></p><p><b>Energy</b><span>Raiding and tackling tires a man, and a tired man loses up to 16% of his ratings. He recovers on the bench, at half time and in a timeout.</span></p><p><b>Substitutes</b><span>Five changes a match, between raids: from the pause menu, at half time or in a timeout.</span></p><p><b>Timeout</b><span>One for each team in each half. ${touchy?'Tap the TO button.':`Press ${kl('O')}.`} Yours pays 50 coins.</span></p></div>
  <h3>New rules</h3><div class="mv"><p><b>Combo</b><span>Start a different move just before the last one ends. It costs less breath and fills the star meter.</span></p><p><b>Toss</b><span>Win it and choose: raid first, or take the court and defend first.</span></p><p><b>Video review</b><span>You get one in each half. Press Review after a raid to question the decision. You keep it when you are right.</span></p><p><b>Replay</b><span>Press Replay after a point to see it again on the big screen.</span></p><p><b>Cards</b><span>A dash into a man in the air, or into his back, is a foul. Green is a warning. Yellow costs two raids and a point. Red ends his match.</span></p><p><b>Tie-breaker</b><span>Level at full time? Five raids each, a new raider every time, and the baulk line is the bonus line. Still level: golden raids.</span></p></div>
- <h3>Player ratings</h3><div class="mv"><p><b>Skill</b><span>A raider reaches further, gets more warning and saves breath. A defender strikes sooner and reaches further.</span></p><p><b>Speed</b><span>Runs faster, home with the points or back to cut a raider off.</span></p><p><b>Agility</b><span>Jump, Dubki and Dodge last longer and cost less breath. He turns quickly and gets up fast after a missed hold.</span></p><p><b>Strength</b><span>Decides who wins a hold. A strong raider breaks free when you tap fast, a strong defender keeps him down.</span></p><p><b>Growth</b><span>After every match the coach trains the players who scored enough points, if you have the coins. The rating they used most goes up.</span></p><p><b>Numbers</b><span>Every extra man on the raider makes the hold stronger. Four or more, and there is almost no way out.</span></p></div>
+ <h3>Player ratings</h3><div class="mv"><p><b>Skill</b><span>A raider reaches further, gets more warning and saves breath. A defender strikes sooner and reaches further.</span></p><p><b>Speed</b><span>Runs faster, home with the points or back to cut a raider off.</span></p><p><b>Agility</b><span>Jump, Dubki and Dodge last longer and cost less breath. He turns quickly and gets up fast after a missed hold.</span></p><p><b>Strength</b><span>Decides who wins a hold. A strong raider breaks free when you tap fast, a strong defender keeps him down.</span></p><p><b>Growth</b><span>After every match the coach trains the players who scored enough points, if you have the coins. The rating they used most goes up.</span></p><p><b>Confidence</b><span>Points and tackles lift a man, a run of failures drags him down. It moves his ratings by up to 4% and fades back to normal. On the raider cards it is shown as Mood.</span></p><p><b>Chemistry</b><span>Men who play together again and again defend better as a pair. See it on the Squad page.</span></p><p><b>Smart rivals</b><span>From Medium up, defenders remember what you do. Use one move too often and they wait for it, so mix them up.</span></p><p><b>Numbers</b><span>Every extra man on the raider makes the hold stronger. Four or more, and there is almost no way out.</span></p></div>
  <h3>Star moves</h3><div class="mv">${TEAMS.map(t=>`<p><b class="sm">${esc(t.star.n)}</b><span>${esc(t.squad[t.star.i].name)}, ${esc(t.name)}. ${KE.STAR[t.star.k].tip}.</span></p>`).join('')}</div>
  <h3>Scoring</h3><div class="mv"><p><b>Raid</b><span>1 for each defender touched, if you get home before 30 seconds and before your breath runs out.</span></p><p><b>Bonus</b><span>1 for crossing the dashed bonus line while 6 or 7 defenders are on court.</span></p><p><b>Tackle</b><span>1 for stopping the raider, 2 with three or fewer defenders left.</span></p><p><b>All out</b><span>2 extra for clearing the whole team. Everyone comes back.</span></p><p><b>Home rule</b><span>Touch someone or cross the baulk line before you return, or you are out.</span></p><p><b>Do or die</b><span>After two empty raids the third must score.</span></p></div>`}
 function setUI(){
@@ -591,7 +618,7 @@ function progress(){const g=G.lvl;if(!g)return'';const L=g.to,t=CR.today(),nx=t.
  return`<div class="lvl">${g.up.map(u=>`<p class="up">Level ${u.n}: ${u.title}<span>${COIN}+${u.coins}${u.mat?`, ${u.mat} mat opened`:''}</span></p>`).join('')}<div class="day"><b>Level ${L.n}</b><span>+${g.gain} points, ${L.need-L.x} to level ${L.n+1}</span><u style="--v:${L.x/L.need*100}%"></u></div>${nx?`<button class="nxm" data-go="daily"><b>${esc(nx.text)}</b><span>${nx.n} of ${nx.need}, ${COIN}${nx.pay}</span></button>`:''}${performance.now()-T0>54e5?'<p class="fine">You have played for a long time. This is a good place to stop: your progress and streak are safe.</p>':''}</div>`}
 /* ---- line-ups and substitutions: tap a man on the mat, then the man who replaces him ---- */
 const mcard=(p,k,i,sel,x)=>`<button class="mc ${sel?'on':''} ${p.star?'st':''}" data-m="${k}.${i}" aria-pressed="${!!sel}"><b><small>${p.num}</small> ${p.star?STAR_I:''}${esc(p.name)}</b><span>${RL[p.role]}, raid ${RT(p)}, defence ${DT(p)}</span>${x||''}</button>`;
-const enrg=p=>`<u class="en ${p.fit<.45?'lo':''}" style="--v:${p.fit*100}%"></u>`;
+const enrg=p=>`<u class="en ${p.fit<.45?'lo':''}" style="--v:${p.fit*100}%"></u><span>Confidence ${cfI(p.cf)}</span>`;
 let pickM='';function twoTap(root,fn,draw){root.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{SND.fx('ui');const v=b.dataset.m;if(!pickM||pickM===v||pickM[0]===v[0]){pickM=pickM===v?'':v;draw();return}const x=pickM[0]==='x'?pickM:v,y=pickM[0]==='x'?v:pickM;pickM='';fn(+x.slice(2),+y.slice(2));draw()})}
 function subBox(root,m){const draw=()=>{const P=m.P.filter(p=>p.team===0),n=m.subs[0];root.innerHTML=`<p class="fine">${n?`${pickM?'Now tap the man to swap him with.':'Tap a tired man, then a fresh one from the bench.'} ${n} change${n===1?'':'s'} left.`:'No changes left in this match.'}</p><div class="sl">${P.map((p,i)=>mcard(p,'x',i,pickM==='x.'+i,enrg(p)+(p.on?'':'<em>Out</em>'))).join('')}</div><h4>Bench</h4><div class="sl">${m.bench[0].map((p,i)=>mcard(p,'b',i,pickM==='b.'+i,enrg(p))).join('')}</div>`;twoTap(root,(a,b)=>{if(m.sub(0,a,b))SND.fx('score');else SND.fx('tick')},draw)};pickM='';draw()}
 function subsUI(){const m=G.m;G.back='pause';$('#sheet>div').innerHTML=top('Substitutions')+`<div id="psub"></div><div class="row"><button class="btn go" data-go="resume">Back to the match</button></div>`;subBox($('#psub'),m)}
@@ -620,7 +647,7 @@ function seasonUI(){
 const coachN=T=>'Coach '+esc(T.coach);
 /* what the coach did with the points and coins from this match */
 function trained(m){const g=G.grew,T=m.teams[0];if(!g||G.train)return'';const w=g.wait[0];
- return`<div class="trn" style="${tst(T)}"><div class="th">${crest(T)}<div><b>${g.up.length?`${coachN(T)} trained your players`:`${coachN(T)}: training`}</b><span>${g.up.length?`${num(g.spent)} coins spent. ${w?`${esc(w.name)} is next, win ${num(w.need)} more coins.`:'More points bring the next rise.'}`:w?`${esc(w.name)} has scored enough points. Win ${num(w.need)} more coins and he goes up.`:'Nobody has enough points for a rise yet. Score more with the same players.'}</span></div></div>${g.up.map(u=>`<p><b>${esc(u.name)}</b><span>${u.what}</span><i>${u.from}</i><em>${u.to}</em></p>`).join('')}</div>`}
+ return`<div class="trn" style="${tst(T)}"><div class="th">${crest(T)}<div><b>${g.up.length?`${coachN(T)} trained your players`:`${coachN(T)}: training`}</b><span>${g.up.length?`${num(g.spent)} coins spent. ${w?`${esc(w.name)} is next, win ${num(w.need)} more coins.`:'More points bring the next rise.'}`:w?`${esc(w.name)} has scored enough points. Win ${num(w.need)} more coins and he goes up.`:'Nobody has enough points for a rise yet. Score more with the same players.'}</span></div></div>${g.up.map(u=>`<p><b>${esc(u.name)}</b><span>${u.what}</span><i>${u.from}</i><em>${u.to}</em></p>`).join('')}${(G.bond||[]).slice(0,3).map(b=>`<p class="bd"><b>${esc(b.a)} and ${esc(b.b)}</b><span>Chemistry ${pips(b.lv)}</span><em>${b.to}</em></p>`).join('')}</div>`}
 /* half time: one thing to fix, from what really happened in the first half */
 function halfLine(m){const c=m.tk||{},h=c.caught||{},k=Object.keys(h).sort((a,b)=>h[b]-h[a])[0],S=m.stat,d=m.score[0]-m.score[1];
  const t=(c.breath>1?'You ran out of breath too often. Turn back before the chant fades. ':k&&h[k]>1?{ankle:'They caught you at the ankles. Jump when the cone turns red. ',block:'They caught you with blocks. Duck under their arms. ',chain:'The chain caught you. Duck under it, or stay wide. ',dash:'Their dash hurt us. Step aside as he charges. '}[k]:S[0].bonus<S[1].bonus?'Take the bonus line when six or seven defenders are on. ':S[0].tackle<S[1].tackle?'We need more tackles. Wait for his kick, then go in with two. ':d<0?'Stay calm and pick your moment. ':'Good half. Keep the same rhythm. ')+(d>6?'Protect the lead.':d<-6?'Go for two-point raids now.':d<0?`We are only ${-d} behind.`:'This one is close, so make every raid count.');
@@ -637,6 +664,13 @@ function coachTip(m,e){if(m.o.endless||m.o.train||e.dod||G.time-(G.tipAt??-99)<1
  L.sort((a,b)=>b[0]-a[0]);if(!L.length)return;const t=G.tipL=L[0][1],A=m.teams[0],q=$('#tip');G.tipAt=G.time;c.last=null;G.talk={t:0,u:G.time+2.6};q.style.cssText=tst(A);q.innerHTML=`<b>${coachN(A)}</b><span>${esc(t)}</span>`;q.classList.remove('hide');q.classList.remove('on');void q.offsetWidth;q.classList.add('on');clearTimeout(G.tipT);G.tipT=setTimeout(()=>q.classList.add('hide'),4600)}
 const tipOff=()=>{clearTimeout(G.tipT);$('#tip').classList.add('hide')};
 let sqT=null;
+/* team chemistry: how the seven know each other, best pairs first */
+function chemUI(T,Q,xi,own){const id=T.id,P=[];for(let i=0;i<7;i++)for(let j=i+1;j<7;j++)P.push([xi[i],xi[j],CR.shared(id,xi[i],xi[j])]);P.sort((a,b)=>b[2]-a[2]);const c=CR.chem(id),avg=P.reduce((s,p)=>s+p[2],0)/P.length,w=CR.BOND[CR.bondLv(avg)][0],any=P[0][2]>0;
+ const one=i=>{const x=xi.filter(j=>j!==i).map(j=>CR.shared(id,i,j)),n=x.reduce((a,b)=>a+b,0)/6;return CR.bondLv(n)};
+ return`<h3>Chemistry and confidence</h3><p class="fine">Men who play together learn to defend together: they close up faster, strike in pairs and hold harder. Every shared match helps, and a tackle won together helps more. A new man starts from zero.</p>
+ <div class="chm"><div class="cht"><span>Team chemistry</span><b>${w}</b><em>${Math.round(c*100)}%</em><u style="--v:${c*100}%"></u></div>
+ <div class="chs">${xi.map(i=>{const k=one(i);return`<div><b><small>${Q[i].num}</small> ${esc(Q[i].name)}</b><span>${pips(k)}${CR.BOND[k][0]}</span><span>Confidence ${cfI(CR.mood(id,i))}</span></div>`}).join('')}</div>
+ ${any?`<h4>Best pairs</h4><div class="chp">${P.slice(0,4).filter(p=>p[2]>0).map(([a,b,n])=>{const k=CR.bondLv(n);return`<p><b>${esc(Q[a].name)} and ${esc(Q[b].name)}</b><span>${pips(k)}${CR.BOND[k][0]}</span></p>`}).join('')}</div>`:`<p class="fine">Play a match with this seven to start building it.</p>`}</div>`}
 function squadUI(msg){
  const C=CR.d,d=$('#sheet>div');G.back='menu';if(C.team==null){C.team=pickd.a;CR.save()}if(sqT==null||G.sqR){sqT=G.sqB==='sel'?pickd.a:C.team;G.sqR=false;pickM=''}
  const T=TEAMS[sqT],own=sqT===C.team||!!C.clubs[sqT],c=C.clubs[sqT],Q=CR.squad(T).squad,B=T.squad,xi=CR.xi(sqT),ed=own||G.sqB==='sel',rest=Q.filter(p=>!xi.includes(p.i));
@@ -645,6 +679,7 @@ function squadUI(msg){
  <h3>Starting seven</h3>${ed?`<p class="fine">${pickM?'Now tap the man to swap him with.':'Tap a starter, then a man on the bench to swap them.'}</p>`:''}<div class="sl">${xi.map(i=>mcard(Q[i],'x',i,pickM==='x.'+i)).join('')}</div><h4>Bench</h4><div class="sl">${rest.map(p=>mcard(p,'b',p.i,pickM==='b.'+p.i)).join('')}</div>
  ${ed?`<div class="row"><button class="btn lt" id="best">Pick my strongest seven</button><button class="btn" ${plain} data-go="market">Sign a star</button></div>`:''}
  ${ed?`<h3>Captain</h3><p class="fine">While he is on the mat, his raiders lose breath 5% slower and his defenders hold 5% harder.</p><div class="caps">${xi.map(i=>`<button data-cap="${i}" aria-pressed="${CR.cap(T)===i}"><small>${Q[i].num}</small> ${esc(Q[i].name)}</button>`).join('')}</div>`:''}
+ ${chemUI(T,Q,xi,own)}
  <h3>Ratings and growth</h3><p class="fine">When a player has scored enough points, ${coachN(T)} trains him after the match. Half of the coins you win go to training. The other half is yours to spend.</p>
  <div class="ups">${Q.map((p,i)=>{const l=CR.lev(sqT,i),R0=CR.rec(sqT,i),need=CR.NEED(l),x=Math.min(need,R0?R0.x:0),a=num4(p),b=num4(p.sid!=null?MARKET[p.sid]:p.con?c.con[i].p:B[i]),cost=CR.COST(l),sh=x>=need&&C.fund<cost;
   return`<div class="upr"><div class="un"><b><small>${p.num}</small> ${esc(p.name)}</b><span>${p.star?`${STAR_I}${esc(p.sn)}`:RL[p.role]}${p.con?', signed for this season':''}</span><span class="abl">Raid <b>${RT(p)}</b> Defence <b>${DT(p)}</b></span><span class="abl">Breaks free: <b class="gr g${gr(p)}">${GR[gr(p)]}</b></span></div>
@@ -692,7 +727,10 @@ let LES=[];const by=(t,k)=>touchy?t:`press ${kl(k)}`;
 function lessons(){const mv=touchy?'Drag your left thumb':`Use ${['W','A','S','D'].map(kl).join(', ')} or the arrow keys`;return[
  {t:'Cross the midline',p:`${mv} to move. Go into their half and cross the solid baulk line.`,ev:'baulk',n:1,nd:0},
  {t:'Tag two defenders',t1:'Tag a defender',p:`Get close and ${by('press Touch','J')}. The white arc is your reach.`,ev:'touch',n:2,nd:3},
- {t:'Kick for reach',p:`${touchy?'Press Kick':'Press '+kl('K')}. It reaches further than your hand, and goes backwards if they are behind you.`,ev:'touch',f:e=>e.how!=='hand',n:2,nd:3},
+ {t:'Kick for reach',p:`${touchy?'Press Kick':'Press '+kl('K')}. It reaches further than your hand, and goes backwards if they are behind you.`,ev:'touch',f:e=>/toe|back|tip/.test(e.how),n:2,nd:3},
+ {t:'Running touch',p:`${touchy?'Push the stick past its ring to sprint':'Hold Shift to sprint'} past a defender and ${by('press Touch','J')}. The button says Run tag when you are fast enough.`,ev:'touch',f:e=>e.how==='run',n:2,nd:3},
+ {t:'Toe touch',p:`Stand just out of kicking range. When the button says Toe, ${by('press it','K')} and stretch.`,ev:'touch',f:e=>e.how==='tip',n:2,nd:3},
+ {t:'Frog jump',p:`Push straight at a crouched defender. When the button says Frog, ${by('press it','space')} and go over his back.`,ev:'touch',f:e=>e.how==='frog',n:2,nd:3},
  {t:'Jump the ankle hold',p:`When the red cone grows and it says Jump, ${by('press Jump or swipe up','space')}.`,ev:'evade',f:e=>e.how==='jump',n:2,nd:2,atk:'ankle'},
  {t:'Dubki under the block',p:`Duck beneath their arms: ${by('press Dubki or swipe down','L')}.`,ev:'evade',f:e=>e.how==='dubki',n:2,nd:2,atk:'block'},
  {t:'Dodge the dash',p:`Step aside: ${by('press Dodge or swipe sideways','I')}.`,ev:'evade',f:e=>e.how==='dodge',n:2,nd:2,atk:'dash'},
@@ -701,7 +739,7 @@ function lessons(){const mv=touchy?'Drag your left thumb':`Use ${['W','A','S','D
  {t:'Now defend',p:`Stop the raider. ${touchy?'Block up close, Ankle from range, Dash to shove him out.':`${kl('J')} blocks, ${kl('K')} dives at the ankles, space dashes, ${kl('E')} switches player.`}`,ev:'end',f:e=>e.dpts>0,n:1,real:'def'}
 ]}
 /* first visit: three quick tasks on the mat, then a real match. Can be skipped at any time */
-const FIRST=[0,1,3];function first(){G.first=true;train(FIRST[0])}
+const FIRST=[0,1,6];function first(){G.first=true;train(FIRST[0])}
 function firstMatch(){G.first=false;kind('');store.set('seen',1);setLevel(0);startMatch({teams:[TEAMS[pickd.a],TEAMS[pickd.b]],level:0,half:90})}
 function train(i){SND.start();kind('');const l=LES[i];G.train={i,n:0,cd:2,done:0,need:G.first?1:l.n};G.on=trainEv;G.mode='play';G.paused=false;
  const teams=[TEAMS[pickd.a],TEAMS[pickd.b]];const m=l.real?newMatch({teams,level:0,half:9999,firstRaid:l.real==='def'?1:0}):newMatch({teams,train:true,firstRaid:0,solo:true,nd:l.nd,level:0,half:9999});

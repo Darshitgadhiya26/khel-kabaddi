@@ -2,7 +2,7 @@
    the expert explains it afterwards, and the stadium speaker calls the points. All lines are recordings (voice.js). */
 (function(){
 const R=Math.random,D=window.TALK={},P=k=>SND.line(k);let m=null,st=null,Z=null;
-const TOE=/toe|back|sting/,KIND={ankle:'ankle',snap:'ankle',block:'block',wall:'block',chain:'chain',net:'chain',dash:'dash'};
+const TOE=/toe|back|sting|tip/,KIND={ankle:'ankle',snap:'ankle',block:'block',wall:'block',chain:'chain',net:'chain',dash:'dash'};
 /* how the hold was made, in words that fit the man's job. No names, so it works with any squad */
 const holdLine=(n,p)=>{const k=KIND[n]||'block',L=[[3,'h_'+k]];if(k==='ankle'&&p.role==='corner')L.push([2.6,'h_ankle_c']);if(k==='block'&&p.role==='cover')L.push([2.6,'h_block_v']);L.push([.8,'hold']);return pick(L)};
 /* choose between ways to say it: [weight, key, make]. What was heard lately is unlikely to come again */
@@ -39,7 +39,7 @@ D.ev=(n,e)=>{if(!m||!st)return;const t=m.turn,r=m.raider;
  case'verdict':cue([P(e.over?'rev_yes':'rev_no')],9,{});break;
  case'foul':SND.untag('soon');SND.drop(9);cue([P('foul')],8,{});A([P('a_'+e.k)],7,{wait:1.2,ttl:3});cue([P({green:'card_g',yellow:'card_y',red:'card_r'}[e.k])],7,{wait:2.3,ttl:4});X('x_card',5,{wait:2.5,ttl:6});st.card=1;break;
  case'bonus':cue([P('bonus')],3,{wait:.4,ttl:.8,tag:'soon'});break;
- case'evade':st.ev=e.how;SND.say(e.how,4);break;
+ case'evade':st.ev=e.how==='frog'?'jump':e.how;SND.say(st.ev,4);break;
  case'miss':if(R()<.7)cue([P('miss')],3,{ttl:.4});break;
  case'star':SND.say('star',5);break;
  case'hold':st.h={n:e.n,p:e.p};SND.untag('soon');SND.drop(5);cue(holdLine(e.n,e.p),5);Z&&(Z.g=1.6);break;

@@ -4,11 +4,14 @@ A 3D kabaddi game that runs in the browser, on phones and computers.
 
 **Play it:** https://darshitgadhiya26.github.io/khel-kabaddi/
 
+- Raids with touch, kick, dubki, jump and dodge, plus three advanced touches: running touch, toe touch and frog jump
+- Defenders who close up, strike in pairs and learn the moves you repeat
+- Player confidence and team chemistry that grow as men play together
 - Seven-a-side matches with a toss, combos, star moves, video reviews, referee cards and a five-raid tie-breaker
 - 12 clubs with 12 players each, a captain, substitutions and timeouts. You can also create your own club
 - Season with a player auction, play-ins, playoffs and awards. Knockout cup, Endless raid and daily missions
 - Two players on one device, challenge links and share cards
-- 12 city stadiums, four difficulty levels, four camera angles, English and Hindi commentary
+- 12 city stadiums, four difficulty levels, five camera angles, English and Hindi commentary
 
 ## Run it on your computer
 

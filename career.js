@@ -50,7 +50,23 @@ const K=window.CAREER={d:fresh(),now:()=>new Date(),COST,NEED,NM,TRO,MATS,GIFT,P
  /* the strongest seven: two raiders at least, then whoever is best at his job */
  best(T){const S=K.squad(T).squad,v=p=>Math.max(KE.raidR(p)*(p.role==='raider'||p.role==='allround'?1:.9),KE.defR(p)*(p.role==='raider'?.9:1)),so=[...S].sort((a,b)=>v(b)-v(a)),ra=S.filter(p=>p.role==='raider').sort((a,b)=>KE.raidR(b)-KE.raidR(a)).slice(0,2),out=[...ra];for(const p of so)if(out.length<7&&!out.includes(p))out.push(p);K.club(T.id).xi=out.map(p=>p.i).sort((a,b)=>a-b);K.save()},
  field(T,xi=XI){return{...T,squad:xi.map(i=>T.squad[i]),bench:ALL.filter(i=>!xi.includes(i)).map(i=>T.squad[i])}},
- mine(T){return{...K.field(K.squad(T),K.xi(T.id)),cap:K.cap(T),...K.sleeves(T.id)}},
+ mine(T){const F=K.field(K.squad(T),K.xi(T.id)),me=p=>({...p,pid:K.pid(T.id,p.i),cf:K.mood(T.id,p.i)});return{...F,squad:F.squad.map(me),bench:F.bench.map(me),cap:K.cap(T),...K.sleeves(T.id),pairs:K.pairs(T.id)}},
+ /* ---- chemistry and confidence. ch counts the matches two men have shared, cf is how sure of himself a man is.
+    Both belong to the man, not the shirt, so a new signing starts fresh. Old saves simply have neither */
+ pid(id,i){const c=K.d.clubs[id],s=c&&c.sign[i];return s!=null&&K.d.stars.includes(s)?'s'+s:c&&c.con&&c.con[i]?'c'+c.con[i].p.name:'p'+i},
+ bondOf(n){return 1-Math.exp(-(n||0)/7)},BOND:[['New',0],['Fair',2],['Good',5],['Strong',10],['Perfect',18]],
+ bondLv(n){let k=0;K.BOND.forEach((b,i)=>{if((n||0)>=b[1])k=i});return k},
+ num2(o){return o&&typeof o==='object'&&!Array.isArray(o)?o:{}},
+ pairs(id){const c=K.d.clubs[id],o={};if(c)for(const k in K.num2(c.ch))o[k]=K.bondOf(+c.ch[k]);return o},
+ shared(id,i,j){const c=K.d.clubs[id],a=K.pid(id,i),b=K.pid(id,j);return c&&+K.num2(c.ch)[a<b?a+'|'+b:b+'|'+a]||0},
+ chem(id){const x=K.xi(id);let s=0;for(let i=0;i<7;i++)for(let j=i+1;j<7;j++)s+=K.bondOf(K.shared(id,x[i],x[j]));return s/21},
+ mood(id,i){const c=K.d.clubs[id];return c?cl(+K.num2(c.cf)[K.pid(id,i)]||0,-1,1):0},
+ /* after a match: tog = how many raids each pair was on the mat together, plus what they won together */
+ bond(T,tog,raids,men){const c=K.club(T.id),name={},up=[];c.ch=K.num2(c.ch);c.cf=K.num2(c.cf);const live=new Set(ALL.map(i=>K.pid(T.id,i)));men.forEach(p=>{if(p.pid){name[p.pid]=p.name;const v=Math.round(p.cf*60)/100;if(v)c.cf[p.pid]=v;else delete c.cf[p.pid]}});
+  if(raids>5)for(const k in tog){const [a,b]=k.split('|');if(!live.has(a)||!live.has(b))continue;const was=c.ch[k]||0,now=Math.min(24,Math.round((was+Math.min(1.6,tog[k]/raids))*100)/100);c.ch[k]=now;const x=K.bondLv(was),y=K.bondLv(now);if(y>x)up.push({a:name[a],b:name[b],to:K.BOND[y][0],lv:y})}
+  // men who have left the club for good are forgotten
+  for(const k in c.ch)if(k.split('|').some(p=>p[0]==='c'&&!live.has(p)))delete c.ch[k];for(const k in c.cf)if(k[0]==='c'&&!live.has(k))delete c.cf[k];
+  K.save();return up.sort((a,b)=>b.lv-a.lv)},
  /* ---- stars you can sign ---- */
  owns(s){return K.d.stars.includes(s)},
  sign(s,T,i){const c=K.club(T.id),own=K.owns(s);if(!own&&!K.pay(MARKET[s].cost))return false;if(!own){K.d.stars.push(s);K.d.sg[s]=rec()}for(const k in c.sign)if(c.sign[k]===s)delete c.sign[k];c.sign[i]=s;K.save();return true},
