@@ -36,7 +36,7 @@ async function boot(){
  for(let t=0;t<2;t++){const f=new FIG.Figure(geo,env,true),s=t?-1:1;scene.add(f.root);cos.push({f,t,s,p:{id:23+t,x:CX,z:s*2.6,vx:0,vz:0,yaw:Math.PI/2,st:'fold',cel:null,act:null},u:0})}
  {const g2=FIG.sculpt(hi?.027:.033);for(let t=0;t<2;t++)subF.push([...Array(hi?5:3)].map((_,k)=>{const f=new FIG.Figure(g2,env,false),s=t?-1:1;scene.add(f.root);return{f,p:{id:40+t*5+k,team:null,x:-KE.SEAT.x,z:s*(KE.SEAT.z+k*KE.SEAT.gap),vx:0,vz:0,yaw:-Math.PI/2,st:'sit',act:null}}}))}
  vcam=new THREE.PerspectiveCamera(24,2.48,.1,90);benches();markers();
- await prog('Switching on the floodlights',88);bind();size();addEventListener('resize',size);demo();ren.compile(scene,cam);try{vcam.position.set(10,4.6,0);vcam.lookAt(0,.5,0);arena.shoot(ren,vcam)}catch(e){G.noVid=true}
+ await prog('Switching on the floodlights',88);bind();size();addEventListener('resize',size);demo();ren.compile(scene,cam);{const f=figs[0];f.fd=.5;f.seen(true,.001);ren.compile(scene,cam);f.seen(true,1,true)}try{vcam.position.set(10,4.6,0);vcam.lookAt(0,.5,0);arena.shoot(ren,vcam)}catch(e){G.noVid=true}
  SND.set({voice:cfg.voice,sfx:cfg.sfx,music:cfg.music});SND.onLine=caption;applyCfg();
  SND.mute('site',CG.muted);CG.onMute=v=>SND.mute('site',v);CG.late=v=>{SND.mute('ad',v);if(v)pause(true)};for(const n of['touchend','click','keydown'])addEventListener(n,()=>SND.wake(),{passive:true});
  try{const k=navigator.keyboard&&await navigator.keyboard.getLayoutMap();if(k)k.forEach((v,c)=>{if(/^[a-z]$/i.test(v))KL[c]=v.toUpperCase()})}catch(e){}LES=lessons();
@@ -75,7 +75,7 @@ function wear(f,T,p,small){const k=who(T,p);if(f.wk!==k){f.wk=k;f.dress(T,p,smal
 const man=p=>({...p,i:p.sq,pow:p.base?p.base.pow:p.pow});
 function dress(A,B){[A,B].forEach((T,t)=>{T.squad.slice(0,7).forEach((p,i)=>wear(figs[t*7+i],T,p));const k=[T.id,T.a,T.b,T.tag,T.coach].join('|');if(cos[t].k!==k){cos[t].k=k;cos[t].f.dress(T,{i:13,name:T.coach,num:'',pow:1.35,coach:true});bnch[t].color.set(T.a);bnch2[t].color.set(T.a)}seats(t,T,T.bench||T.squad.slice(7))});
  const k=[A.id,B.id,A.a,B.a,A.b,B.b,A.tag,B.tag,A.name,B.name].join('|');if(k!==dressed){dressed=k;arena.fans(A,B)}}
-function seats(t,T,L){subF[t].forEach((o,k)=>{const p=L[k];if(p&&o.f.wk!==who(T,p))later.push([o,T,p])})}
+function seats(t,T,L){subF[t].forEach((o,k)=>{const p=L[k];if(p&&o.f.wk!==who(T,p)&&!o.go)later.push([o,T,p])})}
 function newMatch(o){
  const A=o.teams[0],B=o.teams[1];dress(A,B);buf.length=0;if(G.rep){G.rep=null;$('#rep').classList.add('hide');$('#tags').classList.remove('hide')}G.repAt=0;G.eye=G.slow=G.hit=G.shake=0;
  G.m=new KE.Match(Object.assign({emit:(n,e)=>G.on&&G.on(n,e)},o));
@@ -96,7 +96,7 @@ function onEvent(n,e){
  track(n,e,mine);
  switch(n){
   case'walk':arena.jets(3.8,[[-7.25,1.5],[7.25,-1.5]]);arena.led('HERE THEY COME','#b3261c');G.wkS=0;G.cut=true;break;
-  case'sub':{const T=m.teams[e.t];wear(figs[e.p.id],T,man(e.p));seats(e.t,T,m.bench[e.t].map(man));G.snap=true;if(e.t||G.mode==='play'&&m.phase!=='timeout')chip(`${e.p.name} on for ${e.off.name}`,e.t?'':'ok');if(e.t===0&&m.tk)m.tk.sub=(m.tk.sub||0)+1;break}
+  case'sub':{const T=m.teams[e.t];const w=e.was,o=subF[e.t][e.k]||subF[e.t][subF[e.t].length-1];wear(figs[e.p.id],T,man(e.p));if(w){e.p.jmp=true;e.p.seen=true;if(o&&o.f.wk){wear(o.f,T,man(m.bench[e.t][e.k]),true);Object.assign(o.p,{x:w.x,z:w.z,yaw:w.yaw,vx:0,vz:0,st:'idle',way:null,v:0});o.go=o.jm=true}}seats(e.t,T,m.bench[e.t].map(man));if(e.t||G.mode==='play'&&m.phase!=='timeout')chip(`${e.p.name} on for ${e.off.name}`,e.t?'':'ok');if(e.t===0&&m.tk)m.tk.sub=(m.tk.sub||0)+1;break}
   case'timeout':timeOn(e.t);break;
   case'toss':$('#wk').classList.add('hide');P2.toss(m);G.cut=true;break;
   case'combo':if(mine||m.o.two){pop(e.p,'Combo x'+e.n);SND.fx('ready');if(e.n>2){excite(.7);SND.cheer(.5,1)}}break;
@@ -105,7 +105,7 @@ function onEvent(n,e){
   case'fixed':P2.fixed(m,e);board();hudTeams();btns();break;
   case'pre':$('#tob').classList.add('hide');if(G.toQ){G.toQ=false;if(m.to[0]>0)m.wantTo=0}if(G.subQ){G.subQ=false;setTimeout(()=>{if(G.m===m&&G.mode==='play'&&m.phase==='pre'&&!G.paused){pause(true);go('subs')}},60)}m.P.forEach(p=>p.cel=null);if(!$('#wk').classList.contains('hide')){$('#wk').classList.add('hide');G.hello&&G.hello();arena.led('KHEL KABADDI')}board();btns();pickUI(e);if(m.tk&&!m.o.two&&!(m.half===1&&m.raids<1))coachTip(m,e);P2.pre(m,e);if(e.dod){toast('Do or die',mine?'Score on this raid or you are out':'They must score or lose the raider');}
    if(m.clock<=60&&m.half===2&&m.clock>0&&!m.f60){m.f60=1;TALK.ev('lastmin',{})}break;
-  case'raid':$('#pick').classList.add('hide');$('#rcard').classList.add('hide');SND.fx('whistle',.35);btns();SND.chant(.32);break;
+  case'raid':buf.length=0;$('#pick').classList.add('hide');$('#rcard').classList.add('hide');SND.fx('whistle',.35);btns();SND.chant(.32);break;
   case'move':SND.fx('whoosh');break;
   case'star':{const T=m.teams[e.p.team],u=e.p.team===0;G.starT={p:e.p,t:1.3};toast(e.p.sn||T.star.n,e.p.name,u?'#ffc53d':T.a,2);SND.fx('star');X(.95,2);burst(e.p.x,e.p.z);if(u){G.slow=.35;buzz([30,20,60])}btns()}break;
   case'starready':if(e.t===0){SND.fx('ready');chip('Star move ready','gold')}break;
@@ -163,19 +163,37 @@ function onEnd(e){
  if(big){arena.wave();arena.jets(1.6);arena.led(t.toUpperCase(),'#b3261c');setTimeout(()=>G.m===m&&arena.led('KHEL KABADDI'),6000)}
  if(e.allout>=0){setTimeout(()=>{if(G.m===m&&G.mode==='play'){toast('All out +2',A[e.allout].name+' are wiped out','#e2472f');SND.cheer(1,4);SND.fx('dhol',12,.7);arena.fire([A[1-e.allout].a,'#ffc53d','#fff0d0',A[1-e.allout].b],e.allout?1:-1,11,.27)}},1300)}
  G.endT=G.time;if(e.why==='foul'){G.wow=false;m.wait=true;setTimeout(()=>{if(G.m===m)m.wait=false},2600);return}if(e.call){G.wow=false;m.wait=true;P2.close(m,e);return}
- const showIt=big||(e.why==='tackle'&&R()<.3)||(G.wow&&e.pts&&R()<.7);G.wow=false;
+ const showIt=big||e.pts>1||(e.why==='tackle'&&R()<.4)||(G.wow&&e.pts&&R()<.7);G.wow=false;
  if(showIt&&!still&&!m.o.train){m.wait=true;G.repAt=G.time+(e.allout>=0?5:2.1)}
  else if(e.allout>=0){m.wait=true;G.repAt=G.time+4.4}
 }
 
 /* ---------- replay ---------- */
 const buf=[];
-function record(){const l=buf[buf.length-1];if(l&&G.time-l.t<.03)return;buf.push({t:G.time,f:figs.map(f=>{const a=f.save();a[74]=f.vis?1:0;return a})});while(buf.length&&G.time-buf[0].t>6.5)buf.shift()}
+function record(){const l=buf[buf.length-1];if(l&&G.time-l.t<.03)return;buf.push({t:G.time,f:figs.map(f=>{const a=f.save();a[74]=f.vis?1:0;return a})});while(buf.length&&G.time-buf[0].t>8)buf.shift()}
 /* replays play on the stadium screen: first the broadcast camera, then a closer look at the finish from another place */
-function startReplay(){const t1=G.endT+.55,t0=Math.max(buf[0].t,G.endT-2.5);if(t1-t0<.8){G.m.wait=false;return}const V=['low','top','end','rail'];let v;do v=V[Math.floor(R()*4)];while(v===G.repV);G.repV=v;
- G.repN=(G.repN||0)+1;G.rep={t:t0,t1,i:0,v:'cast',side:R()<.5?-1:1,sp:.72,next:{t:Math.max(t0,G.endT-1.15),v,sp:.4},age:0};G.vt=9;G.cut=true;if(G.rvw){$('#rep b').textContent='Video review'}else{$('#rep b').textContent='Replay';TALK.replay()}$('#rep').classList.remove('hide');$('#hud').classList.add('hide');$('#ctl').classList.add('hide');$('#tags').classList.add('hide');$('#toast').classList.remove('on')}
-function endReplay(){if(!G.rep)return;G.rep=null;G.cut=true;$('#rep').classList.add('hide');$('#tags').classList.remove('hide');if(G.mode==='play'){$('#hud').classList.remove('hide');$('#ctl').classList.remove('hide')}if(G.rvw){const f=G.rvw;G.rvw=null;f();return}G.m.wait=false;G.m.pt=99;buf.length=0}
-function repStep(rt){const p=G.rep;p.age+=rt;p.t+=rt*p.sp;while(p.i<buf.length-2&&buf[p.i+1].t<p.t)p.i++;if(p.t<p.t1&&p.i<buf.length-2)return;if(p.next){p.t=p.next.t;p.v=p.next.v;p.sp=p.next.sp;p.i=0;p.z=null;p.next=null}else endReplay()}
+function startReplay(){if(G.rvw)return startReview();const t1=G.endT+.55,t0=Math.max(buf[0].t,G.endT-2.5);if(t1-t0<.8){G.m.wait=false;return}const V=['low','top','end','rail'];let v;do v=V[Math.floor(R()*4)];while(v===G.repV);G.repV=v;
+ G.repN=(G.repN||0)+1;G.rep={t:t0,t1,i:0,v:'cast',side:R()<.5?-1:1,sp:.72,next:{t:Math.max(t0,G.endT-1.15),v,sp:.4},age:0};G.vt=9;TALK.replay();repOn('Replay','')}
+function repOn(t,q){G.cut=true;$('#rep').className='';$('#rep b').textContent=t;$('#rep em').innerHTML=q;$('#hud').classList.add('hide');$('#ctl').classList.add('hide');$('#tags').classList.add('hide');$('#toast').classList.remove('on')}
+/* a video review: once on the big screen, then full screen and very slow with a ring on the spot, then the answer */
+function startReview(){const v=G.rvw,L=buf[buf.length-1].t,at=cl(v.at,buf[0].t+.25,L-.1),t0=Math.max(buf[0].t,at-1.3);
+ G.repN=(G.repN||0)+1;G.rep={t:t0,t1:Math.min(L,at+.75),i:0,v:'cast',full:1,side:R()<.5?-1:1,sp:.8,age:0,rv:v,hold:2,next:{t:Math.max(buf[0].t,at-.5),t1:Math.min(L,at+.12),v:'spot',sp:.2,full:1}};G.vt=9;repOn('Video review',v.q)}
+function endReplay(){if(!G.rep)return;G.rep=null;G.cut=true;$('#rep').classList.add('hide');$('#tags').classList.remove('hide');if(G.mode==='play'){$('#hud').classList.remove('hide');$('#ctl').classList.remove('hide')}if(G.rvw){const f=G.rvw;G.rvw=null;f();return}const m=G.m;P2.rpSeen();m.wait=false;m.pt=m.phase==='post'&&m.last.may&&m.snap&&m.rv[0]>0?1.4:99}
+function repStep(rt){const p=G.rep;p.age+=rt;p.t+=rt*p.sp;while(p.i<buf.length-2&&buf[p.i+1].t<p.t)p.i++;if(p.t<p.t1&&p.i<buf.length-2)return;if(p.next){const n=p.next;p.t=n.t;p.v=n.v;p.sp=n.sp;if(n.t1)p.t1=n.t1;p.full=!!n.full;p.i=0;p.z=null;p.next=null;p.cp=null;p.la=null}else if(p.hold>0){if(!p.said){p.said=1;$('#rep').className=p.rv.yes?'yes':'no';$('#rep em').innerHTML=p.rv.a;SND.fx(p.rv.yes?'ready':'thud');SND.fx('dhol',4)}p.hold-=rt}else endReplay()}
+/* the close look. Seen from whichever side has fewer bodies in the way */
+let spotM=null;
+function spotCam(c){const p=G.rep,v=p.rv,a=buf[p.i],b=buf[Math.min(p.i+1,buf.length-1)],q=cl((p.t-a.t)/Math.max(.001,b.t-a.t),0,1);figs.forEach((f,i)=>f.load(a.f[i],b.f[i],q));
+ const r=figs[G.m.last.raider.id].root.position;if(p.v!=='spot'){tvCam('cast',r,G.m.last);c.position.copy(vcam.position);c.lookAt(port?r.x:r.x*.6,.6,port?r.z:vcam.position.z*.35+r.z*.65);c.fov=port?46:29;c.updateProjectionMatrix();if(spotM)spotM.visible=false;return}
+ const d=v.p?figs[v.p.id].root.position:null;let x,y,z,nx,nz;if(d){const k=Math.max(.01,hyp(d.x-r.x,d.z-r.z));x=lerp(r.x,d.x,.76);z=lerp(r.z,d.z,.76);y=/toe|back|sting/.test(v.p.th||'')?.78:1.05;nx=(d.z-r.z)/k;nz=-(d.x-r.x)/k}else{x=r.x;z=r.z<0?-4.75:4.75;y=.05;nx=1;nz=0}
+ const D=port?4.7:3.5,inWay=(f,s)=>{const o=f.root.position,u=(o.x-x)*nx*s+(o.z-z)*nz*s,w=Math.abs((o.x-x)*nz-(o.z-z)*nx);return f.root.visible&&o!==r&&o!==d&&u>.35&&u<D+.7&&w<.45+u*.2};if(!p.sd){const n=s=>figs.reduce((k,f)=>k+(inWay(f,s)?1:0),Math.abs(x+nx*s*D)>7?1.5:0);p.sd=n(1)<=n(-1)?1:-1}
+ figs.forEach(f=>{if(inWay(f,p.sd))f.root.visible=false});
+ const w={x:cl(x+nx*p.sd*D,-7,7),y:d?1.5:.8,z:z+nz*p.sd*D,tx:x,ty:d?.92:.35,tz:z},kk=1-Math.exp(-Math.min(.1,p.age-(p.la==null?p.age:p.la))*5);p.la=p.age;p.cp=p.cp||w;for(const k in w)p.cp[k]+=(w[k]-p.cp[k])*kk;const o=p.cp;c.position.set(o.x,o.y,o.z);c.fov=port?54:42;c.updateProjectionMatrix();c.lookAt(o.tx,o.ty,o.tz);
+ if(!spotM){spotM=new THREE.Mesh(new THREE.RingGeometry(.27,.31,48),new THREE.MeshBasicMaterial({color:'#fff6ea',transparent:true,depthTest:false,depthWrite:false,toneMapped:false,fog:false}));spotM.renderOrder=9;scene.add(spotM)}
+ spotM.visible=true;spotM.position.set(x,y,z);if(d)spotM.quaternion.copy(c.quaternion);else spotM.rotation.set(-Math.PI/2,0,0);spotM.scale.setScalar(p.said?1.15:1.25+Math.sin(p.age*7)*.12);spotM.material.color.set(p.said?(v.yes?'#5dff9b':'#ff5a3c'):'#ffd23f')}
+/* draw one frame: the match, or the close look at a review */
+function draw(){const p=G.rep;if(!p||!p.full){ren.render(scene,cam);return}
+ const S=figs.map(f=>f.save()),O=[...refs.map(r=>r.f),...cos.map(c=>c.f)].map(f=>[f,f.root.visible]),C={p:cam.position.clone(),q:cam.quaternion.clone(),f:cam.fov};spotCam(cam);O.forEach(([f])=>f.root.visible=f.root.visible&&hyp(f.root.position.x-cam.position.x,f.root.position.z-cam.position.z)>2.6);
+ ren.render(scene,cam);if(spotM)spotM.visible=false;figs.forEach((f,i)=>f.load(S[i],S[i],0));O.forEach(([f,v])=>f.root.visible=v);cam.position.copy(C.p);cam.quaternion.copy(C.q);cam.fov=C.f;cam.updateProjectionMatrix()}
 /* where the television camera stands. f = the raider's place in the picture */
 function tvCam(v,f,e){const c=vcam,p=G.rep,s=e&&e.team?-1:1,sd=p?p.side:1;let x,y,z,tx=f.x,ty=.6,tz=f.z,fov=24;
  if(v==='low'){const a=sd*1.05+(s<0?Math.PI:0);x=cl(f.x+Math.sin(a)*3.5,-5.9,6.6);z=f.z+Math.cos(a)*3.5;y=.85;ty=.72;fov=27}
@@ -186,7 +204,7 @@ function tvCam(v,f,e){const c=vcam,p=G.rep,s=e&&e.team?-1:1,sd=p?p.side:1;let x,
  if(p&&v==='cast'){p.z=p.z==null?z:lerp(p.z,z,.12);tz+=p.z-z;z=p.z}c.position.set(x,y,z);c.fov=fov;c.lookAt(tx,ty,tz);c.updateProjectionMatrix();c.updateMatrixWorld()}
 const fr2=()=>{G.fr=G.fr||new THREE.Frustum();G.pm=G.pm||new THREE.Matrix4();cam.updateMatrixWorld();G.fr.setFromProjectionMatrix(G.pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));return[-1,1].some(q=>G.fr.intersectsSphere(new THREE.Sphere(new THREE.Vector3(0,8,q*17.3),3.2)))};
 /* the pictures on the stadium screens: a replay when there is one, live play when the screen is in view, else the score */
-function jumbo(rt){const m=G.m;if(G.noVid||!m||G.mode==='load')return;const p=G.rep,live=hi&&!lite()&&!p&&G.mode!=='sel'&&G.mode!=='res'&&!G.slowGpu&&fr2(),w=p?'REPLAY':live?'LIVE':'';arena.video(w);if(!w)return;
+function jumbo(rt){const m=G.m;if(G.noVid||!m||G.mode==='load')return;const p=G.rep;if(p&&p.full)return;const live=hi&&!lite()&&!p&&G.mode!=='sel'&&G.mode!=='res'&&!G.slowGpu&&fr2(),w=p?'REPLAY':live?'LIVE':'';arena.video(w);if(!w)return;
  G.vt=(G.vt||0)+rt;if(G.vt<(p?(hi?.03:.05):.09))return;G.vt=0;
  if(p){const a=buf[p.i],b=buf[Math.min(p.i+1,buf.length-1)],q=cl((p.t-a.t)/Math.max(.001,b.t-a.t),0,1),S=figs.map(f=>f.save());figs.forEach((f,i)=>f.load(a.f[i],b.f[i],q,0));tvCam(p.v,figs[m.last.raider.id].root.position,m.last);arena.shoot(ren,vcam);figs.forEach((f,i)=>f.load(S[i],S[i],0,0))}
  else{const f=m.raider;tvCam('cast',f,{team:m.turn});arena.shoot(ren,vcam)}}
@@ -266,7 +284,7 @@ const KM={raid:{KeyJ:'hand',KeyZ:'hand',KeyK:'kick',KeyX:'kick',KeyL:'dubki',Key
 function bind(){
  const root=document.documentElement;root.classList.toggle('keys',!touchy);
  addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const c=e.code;if(!touchy||c.startsWith('Key')||c.startsWith('Arrow'))root.classList.add('keys');
-  if(G.mode!=='play'){if(/^Arrow|^Space/.test(c)&&/menu|sel/.test(G.mode)&&!/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName||''))e.preventDefault();return}if(c==='KeyP'){e.preventDefault();pause(!G.paused);return}if(G.paused)return;if(c==='KeyT'&&!e.repeat){nextCam();return}if(c==='KeyO'&&!e.repeat){askTime();return}
+  if(G.mode!=='play'){if(/^Arrow|^Space/.test(c)&&/menu|sel/.test(G.mode)&&!/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName||''))e.preventDefault();return}if(c==='KeyP'){e.preventDefault();pause(!G.paused);return}if(G.paused)return;if(c==='KeyT'&&!e.repeat){nextCam();return}if(c==='KeyO'&&!e.repeat){askTime();return}if(c==='KeyR'&&!e.repeat){P2.askRv();return}if(c==='KeyB'&&!e.repeat){P2.askRep();return}
   keys[c]=1;if(/Arrow|Space/.test(c)||KM.raid[c])e.preventDefault();if(e.repeat)return;
   if(P2.key(c,e))return;
   if(c==='Enter'){if(G.rep)endReplay();else if(G.m.phase==='post')skip();else if(G.m.phase==='pre'){if(G.m.human(G.m.turn))G.m.startNow();else skip()}else if(G.m.phase==='walk')G.m.skipWalk();return}
@@ -334,7 +352,7 @@ function camera(dt){
   if(ph!=='struggle'&&ph!=='post'){va=null;m.view=null}
   if(ph==='walk'){const c=m.pt<2.7?0:m.pt<4.5?1:2;if(G.wkC!==c){G.wkC=c;G.cut=true}if(c<2){const q=m.starOf(c),d=c?-1:1;x=q.x+d*(port?2.3:2.7);y=1.25;z=q.z+(port?2.1:1.75);tx=q.x-d*(port?.1:.75);ty=1.16;tz=q.z;f=port?50:40;k=9}else{const w=m.pt-4.5;x=2.6-w*1.2;z=port?9.6:7.6;y=port?3.4:2.5;tx=0;ty=.8;tz=0;f=port?56:46;k=5}}
   else if(ph==='toss'){G.wkC=null;const w=Math.min(1,m.pt/3);x=port?.9:1.9-w*.5;z=port?3.7:3;y=1.62;tx=port?0:-.35;ty=port?.75:1.05;tz=0;f=port?56:44;k=5}
-  else if(ph==='pre'){G.wkC=null;const w=m.pt/m.preLen;if(u){x=r.x+1.2*(1-w);z=r.z+(port?4.6:3.6);y=2.2+w*1.2;tx=r.x;ty=1;tz=r.z-3;f=port?60:48}else{x=lerp(3.5,0,w);z=port?10.8:9.4;y=port?5.6:4.2;tx=0;ty=.7;tz=0}k=3}
+  else if(ph==='pre'){G.wkC=null;const w=Math.min(1,m.pt/m.preLen);if(u){x=r.x+1.2*(1-w);z=r.z+(port?4.6:3.6);y=2.2+w*1.2;tx=r.x;ty=1;tz=r.z-3;f=port?60:48}else{x=lerp(3.5,0,w);z=port?10.8:9.4;y=port?5.6:4.2;tx=0;ty=.7;tz=0}k=3}
   else if(ph==='raid'){
    if(u){x=r.x*.72;z=r.z+(port?6.1:5.1);y=port?4.7:3.55;tx=r.x*.86;ty=.55;tz=r.z-(port?2.2:2.6);f=port?60:50}
    else{const s=m.sel||r;x=(s.x*.6+r.x*.25);z=Math.max(s.z,r.z)+(port?5.4:4.7);y=port?5:3.9;tx=lerp(s.x,r.x,.5)*.9;ty=.5;tz=lerp(s.z,r.z,.6)-.4;f=port?60:50}k=6}
@@ -355,11 +373,28 @@ function camera(dt){
 const seat={id:0,x:0,z:0,vx:0,vz:0,yaw:0,st:'sit',act:null,team:0};
 /* people beside the mat step out of the picture when the camera shoots across them */
 const veil=(x,z)=>{if(G.mode==='menu'||G.mode==='sheet')return hyp(x-cp.x,z-cp.z)<1.4;const dx=cp.tx-cp.x,dz=cp.tz-cp.z,L=hyp(dx,dz)||1,u=((x-cp.x)*dx+(z-cp.z)*dz)/L,w=Math.abs((x-cp.x)*dz-(z-cp.z)*dx)/L;return hyp(x-cp.x,z-cp.z)<1.7||u>0&&u<L-.4&&w<.42+u*.05&&cp.y+(cp.ty-cp.y)*u/L<1.9};
-function bench(p,f,dt){ // players who are out jog to their bench beside the mat and sit
- const q=KE.SEAT,s=p.team?-1:1,tx=q.x,tz=s*(q.z+p.i*q.gap),b=p.bn||(p.bn={id:p.id,team:null,x:G.snap?tx:p.x,z:G.snap?tz:p.z,vx:0,vz:0,yaw:G.snap?Math.PI/2:p.yaw,st:'idle',act:null}),out=b.x>tx+.9,vx=(out?tx+.72:tx)-b.x,vz=tz-b.z,d=hyp(tx-b.x,vz);
- if(f.gu>0||f.wasLy){b.vx=b.vz=0}else if(d>.12){const l=hyp(vx,vz)||1,v=Math.min(3.4,Math.max(.7,d*5),(b.v=Math.min(3.4,(b.v||0)+dt*5)));b.vx=vx/l*v;b.vz=vz/l*v;b.x+=b.vx*dt;b.z+=b.vz*dt;b.yaw+=KE.wrap((d<1?Math.PI/2:Math.atan2(vx,vz))-b.yaw)*(1-Math.exp(-dt*9));b.st='idle'}else{b.vx=b.vz=0;b.yaw+=KE.wrap(Math.PI/2-b.yaw)*(1-Math.exp(-dt*7));b.st='sit'}
- f.minY=b.st==='sit'?.58:0;if(f.body&&f.body.on){f.body.on=false;f.body.w=0;f.fade(.35)}f.root.visible=!veil(b.x,b.z);f.update(b,G.m,G.time,dt,G.snap);f.write()
+/* A man who is out leaves by the nearest line, goes round the outside of the mat and sits down. He never runs across the court to his seat */
+const LX=5.8,LZ=7.85,offMat=(x,z)=>Math.abs(x)>5.15||Math.abs(z)>6.65;
+function route(x,z,tx,tz){const h=tx<0?-1:1,e=z<0?-1:1,L=[h*LX,tz],E=[h*LX,e*LZ],F=[-h*LX,e*LZ];
+ if(offMat(x,z))return x*h>5.15?[L]:Math.abs(z)>6.65?[E,L]:[F,E,L];
+ const down=Math.abs(e*LZ-tz)*.25,A=h*LX-x,a=Math.abs(A)+Math.abs(tz-z)*.25,b=LZ-Math.abs(z)+Math.abs(A)*.25+down,c=LX+h*x+(LX*2+LZ-Math.abs(z))*.25+down;
+ return a<=b&&a<=c?[[h*LX,z+(tz-z)*.4],L]:b<=c?[[x+A*.2,e*LZ],E,L]:[[-h*LX,z+e*.8],F,E,L]}
+/* one step on the way to a seat. True once he is there */
+function leave(b,tx,tz,dt,hurry){
+ const d=hyp(tx-b.x,tz-b.z),face=tx<0?Math.PI/2:-Math.PI/2;if(d<.12){b.vx=b.vz=b.v=0;b.yaw+=KE.wrap(face-b.yaw)*(1-Math.exp(-dt*7));b.st='sit';return true}
+ if(!b.way)b.way=route(b.x,b.z,tx,tz);while(b.way.length&&hyp(b.way[0][0]-b.x,b.way[0][1]-b.z)<.45)b.way.shift();
+ const g=b.way[0]||[tx,tz],on=!offMat(b.x,b.z);let x=g[0]-b.x,z=g[1]-b.z,l=hyp(x,z)||1;x/=l;z/=l;
+ for(const o of[refs[0].p,refs[1].p,refs[2].p,cos[0].p,cos[1].p]){const u=b.x-o.x,w=b.z-o.z,q=hyp(u,w)||.01;if(q<.95&&d>1){const k=(.95-q)*2.2,sd=u*z-w*x>0?1:-1;x+=u/q*k+z*sd*k*.6;z+=w/q*k-x*sd*k*.6}}
+ l=hyp(x,z)||1;b.v=Math.min(on?(hurry?5.6:4.1):3.1,b.way.length?9:Math.max(.7,d*4),(b.v||0)+dt*7);b.vx=x/l*b.v;b.vz=z/l*b.v;b.x+=b.vx*dt;b.z+=b.vz*dt;
+ b.yaw+=KE.wrap((d<.8?face:Math.atan2(b.vx,b.vz))-b.yaw)*(1-Math.exp(-dt*9));b.st='idle';return false}
+function bench(p,f,dt){const q=KE.SEAT,tx=q.x,tz=(p.team?-1:1)*(q.z+p.i*q.gap),m=G.m;
+ const b=p.bn||(p.bn={id:p.id,team:null,x:G.snap?tx:p.x,z:G.snap?tz:p.z,vx:0,vz:0,yaw:G.snap?Math.PI/2:p.yaw,st:'idle',act:null});
+ if(f.gu>0||f.wasLy)b.vx=b.vz=0;else leave(b,tx,tz,dt,m.phase!=='post');
+ p.away=p.seen=true;p.x=b.x;p.z=b.z;p.yaw=b.yaw;p.vx=p.vz=0;
+ f.minY=b.st==='sit'?.58:0;if(f.body&&f.body.on){f.body.on=false;f.body.w=0;f.fade(.35)}f.root.visible=!veil(b.x,b.z);f.update(b,m,G.time,dt,G.snap);f.write()
 }
+/* sent off this raid: he takes a moment on the mat before he goes. Everyone already on the bench stays there */
+const lingers=(p,m)=>!p.away&&m.phase==='post'&&m.pt<(p===m.last.raider?(m.last.tacklers.length?2.3:1.2):.65+(p.i%3)*.18);
 /* the coach follows the play along his half, shouts, claps and drops his head */
 function coachBody(c,m,dt){
  const p=c.p,s=c.s,r=m.raider,ph=m.phase,live=ph==='raid'||ph==='struggle',mine=m.turn===c.t,e=m.last;let tz=s*2.4;
@@ -372,7 +407,7 @@ function coachBody(c,m,dt){
  if(ph==='full'&&!m.o.endless){const w=m.score[c.t]-m.score[1-c.t];st=w>0?'win':w<0?'sad':'clap'}if(ph==='walk')st='clap';if(ph==='timeout')st=c.w==='fold'?'talk':c.w;
  if(/shout|point|clap|roar/.test(st)){cel=st;st='win'}p.st=slow?st:'idle';p.cel=cel;
  const a=slow||live?Math.atan2(r.x-p.x,(ph==='full'?m.score[0]===m.score[1]?0:s*2.5:ph==='timeout'?s*3.1:r.z)-p.z):Math.atan2(p.vx,p.vz);p.yaw+=KE.wrap(a-p.yaw)*(1-Math.exp(-dt*6));
- c.f.root.visible=G.mode!=='sel'&&!veil(p.x,p.z);c.f.update(p,null,G.time,dt,G.snap);c.f.write()}
+ c.f.seen(G.mode!=='sel'&&!veil(p.x,p.z),dt,G.fcut>0);c.f.update(p,null,G.time,dt,G.snap);c.f.write()}
 let last=0,fs=.016,fpsT=0,fpsN=0,stepT=0;
 function frame(rt){
  const m=G.m;let ts=1;
@@ -386,29 +421,30 @@ function frame(rt){
   {
    if(G.mode==='play')input(rt);if(G.train)coachStep(dt);
    if(G.mode!=='sel'){const n=Math.max(1,Math.ceil(dt/.0125));for(let i=0;i<n;i++)m.step(dt/n)}
-   const live=m.phase==='raid'||m.phase==='struggle';
+   const live=m.phase==='raid'||m.phase==='struggle';if(G.cut||G.snap)G.fcut=3;else if(G.fcut>0)G.fcut--;
    const court=[];m.P.forEach((p,i)=>{const f=figs[i];
     if(G.mode==='sel'){const s=i===0||i===7;f.root.visible=s;if(s)f.update({id:i,team:null,x:i?.78:-.78,z:0,vx:0,vz:0,yaw:i?-.42:.42,st:i?'fold':'talk',act:null},null,G.time,rt,G.snap);if(s){if(f.body)f.body.on=false;f.write()}return}
     f.vis=f.root.visible=!(m.o.train&&!p.on)&&!p.hide;if(!f.root.visible)return;const near=G.rep?hyp(p.x-cp.x,p.z-cp.z)<4.2:G.mode==='play'&&m.phase!=='struggle'&&m.phase!=='timeout'&&m.phase!=='walk'&&p!==m.raider&&p!==m.sel&&hyp(f.root.position.x-cp.x,f.root.position.z-cp.z)<1.5;if(near)f.root.visible=false;
-    if(!p.on&&!(m.phase==='post'&&(m.pt<1.7||p===m.last.raider&&m.pt<2.3)))return bench(p,f,dt);p.bn=null;f.minY=0;f.update(p,m,G.time,dt,G.snap);if(G.snap&&f.body)f.body.on=false,f.body.w=0;court.push({f,p});if(G.mode==='play'&&p!==m.raider&&p!==m.sel&&p.team===0&&!/post|struggle|walk|full|timeout/.test(m.phase)&&!near)f.root.visible=p.z<cp.z-1.9||hyp(p.x-cp.x,p.z-cp.z)>3.4;
+    if(!p.on&&!lingers(p,m))return bench(p,f,dt);p.bn=null;p.away=false;f.minY=0;const jm=G.snap||p.jmp;p.jmp=false;f.update(p,m,G.time,dt,jm);if(jm&&f.body)f.body.on=false,f.body.w=0;court.push({f,p});if(G.mode==='play'&&p!==m.raider&&p!==m.sel&&p.team===0&&!/post|struggle|walk|full|timeout/.test(m.phase)&&!near)f.root.visible=p.z<cp.z-1.9||hyp(p.x-cp.x,p.z-cp.z)>3.4;
     const gl=live&&p.touched&&p.team!==m.turn?.5+.3*Math.sin(G.time*10):0;const sg=G.starT&&G.starT.p===p||p.drive>0?.34+.16*Math.sin(G.time*22):0;if(sg)f.glow(sg,sg*.6,sg*.1);else f.glow(gl,gl*.25,gl*.12)});
+   if(G.mode!=='sel')for(let i=0;i<14;i++)figs[i].seen(figs[i].root.visible,rt,G.fcut>0);else for(let i=0;i<14;i++){const f=figs[i],v=f.root.visible;f.seen(v,1,true)}
    if(G.starT&&(G.starT.t-=rt)<0)G.starT=null;
    if(G.gold&&m.phase==='full'){const f=figs[G.gold.id],J=f.J,h=arena.trophy;h.visible=m.pt>1.2;h.position.set((J[21]+J[24])/2,(J[22]+J[25])/2-.06,(J[23]+J[26])/2);h.rotation.y=f.root.rotation.y}
    if(court.length){PHYS.step(court,m,dt);if(m.phase==='post')PHYS.sync(court);for(const c of court)c.f.write();if(PHYS.land&&G.mode==='play'){SND.fx('thud');G.shake=.4;buzz(90);puff(m.raider.x,m.raider.z,26,1.3)}}
-   G.snap=false;if(G.mode==='play'&&!G.rep&&(live||m.phase==='post'))record();
+   G.snap=false;if(G.mode==='play'&&!G.rep&&(live||m.phase==='post'&&G.time<G.endT+.8))record();
    if(live){const r=m.raider,s=hyp(r.vx,r.vz);stepT-=dt*s;if(stepT<0&&s>1){stepT=1.25;SND.fx('step')}SND.chant(m.phase==='struggle'?.12:.32,.94+(1-m.breath/100)*.2)}
    if(!G.rep&&G.repAt&&G.time>G.repAt){G.repAt=0;if(m.phase==='post'&&buf.length>20&&!still)startReplay();else m.wait=false}
   }
   const half=lite()&&(G.fN=(G.fN||0)+1)%2;if(!half)for(const c of cos)coachBody(c,m,lite()?dt*2:dt);
   if(later.length){const [o,T,p]=later.shift();wear(o.f,T,p,true);o.set=0}
-  for(const L of subF)for(const o of L){if(o.f.wk&&!o.set){o.set=1;o.f.minY=.58;o.f.update(o.p,null,G.time,dt,true);o.f.write()}o.f.root.visible=!!o.f.wk&&G.mode!=='sel'&&!m.o.train&&!veil(o.p.x,o.p.z)}
-  if(!half)for(const r of refs){const o=r.p;const dt=lite()?rt*ts*2:rt*ts;if(o.id<22){const z=m.phase==='timeout'?(m.toT?4.6:-4.6):cl(m.raider.z,-5.5,5.5)*.85,d=z-o.z;o.vz=cl(d*1.6,-2,2)*(Math.abs(d)>.35?1:0);o.z+=o.vz*dt}r.f.root.visible=!(o.id===21&&cfg.cam==='tv'&&G.mode==='play')&&G.mode!=='sel'&&hyp(o.x-cp.x,o.z-cp.z)>1.9&&(o.id!==20||!veil(o.x,o.z));r.f.update(o,m,G.time,dt);r.f.write()}
+  for(const L of subF)for(const[k,o]of L.entries()){if(o.go){const s=L===subF[1]?-1:1;if(leave(o.p,-KE.SEAT.x,s*(KE.SEAT.z+k*KE.SEAT.gap),dt)){o.go=false;o.end=1.2}}if(o.go||o.end>0){if(!o.go)o.end-=dt;o.f.minY=o.go?0:.58;o.f.update(o.p,null,G.time,dt,o.jm);o.jm=false;o.f.write();o.set=1}else if(o.f.wk&&!o.set){o.set=1;o.f.minY=.58;o.f.update(o.p,null,G.time,dt,true);o.f.write()}o.f.seen(!!o.f.wk&&G.mode!=='sel'&&!m.o.train&&!veil(o.p.x,o.p.z),rt,G.fcut>0)}
+  if(!half)for(const r of refs){const o=r.p;const dt=lite()?rt*ts*2:rt*ts;if(o.id<22){const z=m.phase==='timeout'?(m.toT?4.6:-4.6):cl(m.raider.z,-5.5,5.5)*.85,d=z-o.z;o.vz=cl(d*1.6,-2,2)*(Math.abs(d)>.35?1:0);o.z+=o.vz*dt}r.f.seen(!(o.id===21&&cfg.cam==='tv'&&G.mode==='play')&&G.mode!=='sel'&&hyp(o.x-cp.x,o.z-cp.z)>1.9&&(o.id===22||!veil(o.x,o.z)),rt,G.fcut>0);r.f.update(o,m,G.time,dt);r.f.write()}
  }
  exT=Math.max(G.mode==='play'?.32:.22,exT-rt*.16);arena.ex.value+=(exT-arena.ex.value)*(1-Math.exp(-rt*3.7));if((G.cr=(G.cr||0)-rt)<0){G.cr=.4;SND.crowd(exT)}
  arena.update(dt,rt);dustStep(dt);camera(rt||.0001);if(!G.paused)jumbo(rt);if(G.mode==='play'&&!G.rep){hud()}labels(dt);
 }
 function loop(t){
- const raw=t-last;last=t;const r0=Math.min(.05,raw/1000||.016);fs+=(r0-fs)*(Math.abs(r0-fs)>.012?1:.2);const rt=fs;frame(rt);ren.render(scene,cam);
+ const raw=t-last;last=t;const r0=Math.min(.05,raw/1000||.016);fs+=(r0-fs)*(Math.abs(r0-fs)>.012?1:.2);const rt=fs;frame(rt);draw();
  // keep the frame rate up on slower phones by easing the resolution down
  if(raw<400&&!G.paused){fpsT+=raw;if(++fpsN>=50){const ms=fpsT/fpsN;fpsT=fpsN=0;if(ms>24)G.slowGpu=true;let p=G.pr||prMax;if(cfg.gfx!=='high'){if(ms>25&&p>.75)p=Math.max(.75,p*.86);else if(ms<17.5&&p<prMax)p=Math.min(prMax,p*1.06);if(ms>36&&p<=.8&&arena.key.castShadow){arena.key.castShadow=false;blob(true)}if(p!==(G.pr||prMax)){G.pr=p;size()}}}}
  if(!G.stop)requestAnimationFrame(loop)}
@@ -467,7 +503,7 @@ function movesUI(){
  $('#sheet>div').innerHTML=top('Moves')+`<h3>Raiding</h3><div class="mv">${p('Touch','J','Fast hand tag. Aims at the nearest defender in front.')}${p('Kick','K','Longer reach, slower. Becomes a back kick when they are behind you.')}${p('Jump','Space','Leaps over an ankle hold. Swipe up.')}${p('Dubki','L','Ducks under a block or a chain. Swipe down.')}${p('Dodge','I','Sidesteps a dash. Swipe left or right.')}${p('Focus','E','Slows time for a moment. Costs breath.')}${p('Star move','F','Your star player only. Fills up as you score. '+esc(TEAMS[pickd.a].squad[TEAMS[pickd.a].star.i].name)+' has the '+esc(TEAMS[pickd.a].star.n)+'.')}${p('Sprint','Shift','Push the stick past its ring. Burns breath fast.')}</div>
  <h3>Defending</h3><div class="mv">${p('Block','J','Grab the waist from close range.')}${p('Ankle','K','Long dive at the feet. Miss and you are on the mat.')}${p('Chain','L','Two defenders strike together. Wide reach, stronger hold.')}${p('Dash','Space','Shoulder charge. Can push the raider out of court.')}${p('Star move','F','If your star is a defender, this sends him in, wherever he stands.')}${p('Switch','E','Take over the defender nearest the raider.')}</div>
  <h3>Squad, energy and timeouts</h3><div class="mv"><p><b>Line-up</b><span>Every club has 12 players. Choose your seven on the Squad page before a match.</span></p><p><b>Energy</b><span>Raiding and tackling tires a man, and a tired man loses up to 16% of his ratings. He recovers on the bench, at half time and in a timeout.</span></p><p><b>Substitutes</b><span>Five changes a match, between raids: from the pause menu, at half time or in a timeout.</span></p><p><b>Timeout</b><span>One for each team in each half. ${touchy?'Tap the TO button.':`Press ${kl('O')}.`} Yours pays 50 coins.</span></p></div>
- <h3>New rules</h3><div class="mv"><p><b>Combo</b><span>Start a different move just before the last one ends. It costs less breath and fills the star meter.</span></p><p><b>Toss</b><span>Win it and choose: raid first, or take the court and defend first.</span></p><p><b>Video review</b><span>If a close call goes against you, ask for the pictures. You keep your review when you are right.</span></p><p><b>Cards</b><span>A dash into a man in the air, or into his back, is a foul. Green is a warning. Yellow costs two raids and a point. Red ends his match.</span></p><p><b>Tie-breaker</b><span>Level at full time? Five raids each, a new raider every time, and the baulk line is the bonus line. Still level: golden raids.</span></p></div>
+ <h3>New rules</h3><div class="mv"><p><b>Combo</b><span>Start a different move just before the last one ends. It costs less breath and fills the star meter.</span></p><p><b>Toss</b><span>Win it and choose: raid first, or take the court and defend first.</span></p><p><b>Video review</b><span>You get one in each half. Press Review after a raid to question the decision. You keep it when you are right.</span></p><p><b>Replay</b><span>Press Replay after a point to see it again on the big screen.</span></p><p><b>Cards</b><span>A dash into a man in the air, or into his back, is a foul. Green is a warning. Yellow costs two raids and a point. Red ends his match.</span></p><p><b>Tie-breaker</b><span>Level at full time? Five raids each, a new raider every time, and the baulk line is the bonus line. Still level: golden raids.</span></p></div>
  <h3>Player ratings</h3><div class="mv"><p><b>Skill</b><span>A raider reaches further, gets more warning and saves breath. A defender strikes sooner and reaches further.</span></p><p><b>Speed</b><span>Runs faster, home with the points or back to cut a raider off.</span></p><p><b>Agility</b><span>Jump, Dubki and Dodge last longer and cost less breath. He turns quickly and gets up fast after a missed hold.</span></p><p><b>Strength</b><span>Decides who wins a hold. A strong raider breaks free when you tap fast, a strong defender keeps him down.</span></p><p><b>Growth</b><span>After every match the coach trains the players who scored enough points, if you have the coins. The rating they used most goes up.</span></p><p><b>Numbers</b><span>Every extra man on the raider makes the hold stronger. Four or more, and there is almost no way out.</span></p></div>
  <h3>Star moves</h3><div class="mv">${TEAMS.map(t=>`<p><b class="sm">${esc(t.star.n)}</b><span>${esc(t.squad[t.star.i].name)}, ${esc(t.name)}. ${KE.STAR[t.star.k].tip}.</span></p>`).join('')}</div>
  <h3>Scoring</h3><div class="mv"><p><b>Raid</b><span>1 for each defender touched, if you get home before 30 seconds and before your breath runs out.</span></p><p><b>Bonus</b><span>1 for crossing the dashed bonus line while 6 or 7 defenders are on court.</span></p><p><b>Tackle</b><span>1 for stopping the raider, 2 with three or fewer defenders left.</span></p><p><b>All out</b><span>2 extra for clearing the whole team. Everyone comes back.</span></p><p><b>Home rule</b><span>Touch someone or cross the baulk line before you return, or you are out.</span></p><p><b>Do or die</b><span>After two empty raids the third must score.</span></p></div>`}
@@ -691,6 +727,6 @@ function coachStep(dt){const t=G.train,l=LES[t.i],m=G.m;if(t.done){t.done+=dt;if
 const P2=EXTRA({$,$$,esc,cl,num,tst,ink,G,CR,store,cfg,pickd,toast,go,show,seg,segs,top,topC,startMatch,buzz,COIN,STAR_I,num4,RT,DT,RL,AT,plain,touchy,still,startReplay,endReplay,buf,kind,keys,BACK,redress,myClub,teamUI,demo,
  port:()=>port,arena:()=>arena,ren:()=>ren,scene:()=>scene,cam:()=>cam,vcam:()=>vcam,setBtns:()=>{bmode='';btns()},btnScale:()=>{const b=$('#btns');return b.getBoundingClientRect().width/b.offsetWidth||1}});
 /* for automated play-testing */
-if(/[?&]dev\b/.test(location.search))G.dev={cos,subF,buf,get vcam(){return vcam},startReplay,askTime,get scene(){return scene},get arena(){return arena},get cam3(){return cam},get ren(){return ren},get refs(){return refs},KL,frame,render:()=>ren.render(scene,cam),go,train,startMatch,endReplay,doAct,cfg,pickd,cam:cp,figs,CR,kind,quick};
+if(/[?&]dev\b/.test(location.search))G.dev={cos,subF,buf,get vcam(){return vcam},startReplay,askTime,get scene(){return scene},get arena(){return arena},get cam3(){return cam},get ren(){return ren},get refs(){return refs},KL,frame,render:draw,go,train,startMatch,endReplay,doAct,cfg,pickd,cam:cp,figs,CR,kind,quick};
 boot();
 })();

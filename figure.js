@@ -197,7 +197,7 @@ function face(tm,p,skin){
 /* ---------- material ---------- */
 function mat(env){
  const m=new THREE.MeshStandardMaterial({roughness:.62,metalness:0,envMap:env||null,envMapIntensity:.4});
- m.userData.u={kit:{value:null},face:{value:null},hv:{value:new THREE.Vector4()},hw:{value:new THREE.Vector4()},band:{value:new THREE.Vector4()},bandB:{value:new THREE.Color()},grey:{value:0},suit:{value:0},glow:{value:new THREE.Color(0,0,0)},rim:{value:new THREE.Color('#ffd9c0')}};
+ m.userData.u={kit:{value:null},face:{value:null},hv:{value:new THREE.Vector4()},hw:{value:new THREE.Vector4()},band:{value:new THREE.Vector4()},bandB:{value:new THREE.Color()},grey:{value:0},suit:{value:0},fd:{value:1},glow:{value:new THREE.Color(0,0,0)},rim:{value:new THREE.Color('#ffd9c0')}};
  // hair and beard are shaped by where a point sits on the skull, so they line up from every side
  const HS=`uniform vec4 hv,hw,band;
  float hn(vec3 p){return sin(p.x*173.+sin(p.y*91.)*2.)*sin(p.y*157.+sin(p.z*83.)*2.)*sin(p.z*149.+p.x*47.);}
@@ -215,8 +215,12 @@ function mat(env){
    if(hd>.5){float tp=smoothstep(1.728,1.772,position.y),H=hairM(position);float t=mix(hv.x,hv.y,tp)+hv.z*tp*smoothstep(.0,.085,position.z)+hn(position*(hv.w>.005?1.15:2.4))*hv.w;
     t+=hw.x*tp*exp(-position.x*position.x/.0006);vec3 b=position-vec3(0.,1.775,-.072);t+=hw.y*exp(-dot(b,b)/.0011);
     t=mix(t,min(t,.0045)+.0015,bandM(position));transformed+=normal*(t*max(H,bandM(position))+beardM(position)*hw.w);}`);
-  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D kit,face;uniform float grey;uniform vec3 glow,rim,bandB;varying vec3 vRP;varying float vNZ;varying float vAo;varying float vHd;float hairK;\n'+HS)
-  .replace('#include <map_fragment>',`float bk=vNZ<0.?1.:0.;float sx=bk>.5?-vRP.x:vRP.x;hairK=0.;vec4 kc;
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D kit,face;uniform float grey,fd;float by2(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}uniform vec3 glow,rim,bandB;varying vec3 vRP;varying float vNZ;varying float vAo;varying float vHd;float hairK;\n'+HS)
+  .replace('#include <map_fragment>',`
+#ifdef FADE
+   if(by2(gl_FragCoord.xy*.5)*.25+by2(gl_FragCoord.xy)+.03>fd)discard;
+#endif
+   float bk=vNZ<0.?1.:0.;float sx=bk>.5?-vRP.x:vRP.x;hairK=0.;vec4 kc;
    if(vHd>.5){kc=texture2D(face,vec2(bk*.5+clamp(sx/.22+.5,.01,.99)*.5,(vRP.y-1.47)/.33));
     float st=.72+.5*fract(sin(floor(atan(vRP.x,vRP.z)*42.+vRP.y*30.)*12.9)*43758.5)*.6+hn(vRP*3.)*.22;vec3 hc=vec3(.0105,.0068,.005)*st*(hv.w>.005?.8:1.);hc=mix(hc,vec3(.16,.15,.145)*st,grey);
     float hm=hairM(vRP),bm=beardM(vRP);float thin=hv.y<.001?.5:.97;hairK=max(hm*thin,bm*(hw.z>.5&&hw.z<1.5||hw.z>4.5?.5:.95));kc.rgb=mix(kc.rgb,hc,hairK);
@@ -225,7 +229,7 @@ function mat(env){
    diffuseColor.rgb*=kc.rgb*(vAo*.85+.15);`)
   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vHd>.5)roughnessFactor=mix(.5,.8,hairK);')
   .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nfloat fr=pow(1.-max(0.,dot(normalize(vNormal),normalize(vViewPosition))),3.);totalEmissiveRadiance+=rim*fr*.42*vAo*(1.-hairK*.92)+glow*(.12+fr*1.3);');};
- m.customProgramCacheKey=()=>'kit';return m;
+ m.customProgramCacheKey=()=>'FADE'in m.defines?'kitF':'kit';return m;
 }
 /* ---------- poses ---------- */
 // layout: hip(3) spine(3) head(3) | aL fL aR fR tL sL tR sR (8x3 directions in the character's frame) | footL footR lift
@@ -439,6 +443,8 @@ class Figure{
  apply(dt,snap){this.fk(dt,snap);this.write()}
  save(){const f=new Float32Array(75);let k=0;for(const b of this.bones){const q=b.quaternion;f[k++]=q.x;f[k++]=q.y;f[k++]=q.z;f[k++]=q.w}const p=this.bones[0].position,r=this.root;f[68]=p.x;f[69]=p.y;f[70]=p.z;f[71]=r.position.x;f[72]=r.position.z;f[73]=r.rotation.y;f[74]=r.visible?1:0;return f}
  load(a,b,t){let k=0;for(const n of this.bones){q1.set(a[k],a[k+1],a[k+2],a[k+3]);q2.set(b[k],b[k+1],b[k+2],b[k+3]);n.quaternion.copy(q1).slerp(q2,t);k+=4}const L=i=>a[i]+(b[i]-a[i])*t;this.bones[0].position.set(L(68),L(69),L(70));this.root.position.set(L(71),0,L(72));this.root.rotation.y=a[73]+KE.wrap(b[73]-a[73])*t;this.root.visible=!!a[74]}
+ /* people never blink in or out: they fade over a few frames, unless the camera has just cut */
+ seen(v,dt,cut){const b=v?1:0,a=this.fd??b;this.fd=cut?b:a<b?Math.min(b,a+dt*5):Math.max(b,a-dt*6);const on=this.fd>0,F=on&&this.fd<1,M=this.mesh.material;this.root.visible=on;M.userData.u.fd.value=this.fd;if(F!==!!this.fq){this.fq=F;if(F)M.defines.FADE='';else delete M.defines.FADE;M.needsUpdate=true}}
  glow(r,g,b){this.mesh.material.userData.u.glow.value.setRGB(r,g,b)}
 }
 window.FIG={sculpt,Figure,POSE,lum,mix};

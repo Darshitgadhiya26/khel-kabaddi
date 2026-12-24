@@ -97,19 +97,21 @@ class Match{
  led(t){const c=this.capt(t);return !!(c&&c.on)}
  raidersList(t){const v=p=>raidR(p)+(p.role==='raider'?.12:p.role==='allround'?.06:0);let A=this.active(t);if(this.so&&!this.golden){const L=A.filter(p=>!this.so.used[t].includes(p));if(L.length)A=L}return A.sort((a,b)=>v(b)-v(a))}
  toPre(){
-  this.phase='pre';this.pt=0;this.preLen=this.o.train?1.2:this.o.endless?1.5:this.human(this.turn)?2.6:2.2;
+  this.phase='pre';this.pt=0;this.go=false;this.gw=0;this.preLen=this.o.train?1.2:this.o.endless?1.5:this.human(this.turn)?2.6:2.2;
   this.back();if(this.so){this.outq=[[],[]];this.P.forEach(p=>{if(!p.on&&!p.red)this.offBench(p)})}
   const t=this.turn,l=this.raidersList(t);
   // stars raid more often, but not every time
   const bs=t&&this.o.user?this.L.best:.55;this.raider=l[Math.min(l.length-1,R()<bs?0:R()<.65?1:2)];
   const st=l.find(p=>p.star&&STAR[p.star].raid);if(st&&this.pw[t]>=100&&(this.o.user&&!t||R()<.7))this.raider=st;
   this.dod=!this.so&&this.empty[t]>=2;
-  this.snap=null;this.P.forEach(p=>{p.act=null;p.touched=p.byGrab=false;p.mg=null;p.st='idle';p.vx=p.vz=0;p.push=null;p.drive=0;p.up=0;p.reach=0});
+  this.snap=null;this.P.forEach(p=>{p.act=null;p.touched=p.byGrab=false;p.mg=null;p.st='idle';if(!p.bk)p.vx=p.vz=0;p.push=null;p.drive=0;p.up=0;p.reach=0});
   this.formation(true);if(this.L)this.rivalCoach();
   this.on('pre',{raider:this.raider,dod:this.dod,user:this.isUserRaid()});
  }
  pickRaider(p){if(this.phase==='pre'&&p.on&&p.team===this.turn&&this.raidersList(p.team).includes(p)){this.raider=p;this.on('picked',{raider:p})}}
- startNow(){if(this.phase==='pre')this.pt=99}
+ startNow(){if(this.phase==='pre')this.go=true}
+ /* a raid starts when everyone is in place and the men who are out have left the mat */
+ ready(){if(this.o.train)return true;for(const p of this.P){if(p.on){if(hyp(p.hx-p.x,p.hz-p.z)>(p===this.raider?.7:p.team===this.turn?2.6:1))return false}else if(p.away&&Math.abs(p.x)<5.1&&Math.abs(p.z)<6.6)return false}return true}
  slot(k,n,t){ // k-th of n defenders in the arc
   const u=n>1?k/(n-1)*2-1:0,x=u*3.35,d=n<3?4.9:5.75-Math.abs(u)*.85-(Math.abs(u)<.2?.35:0);
   return{x,z:this.side(t)*d}
@@ -132,9 +134,9 @@ class Match{
  effort(ev){const T=ev.tacklers;this.P.forEach(p=>{let c=p===ev.raider?.115+(T.length?.045:0):T.includes(p)?.065:p.on&&p.team!==ev.team?.02:p.on?.003:-.03;p.fit=cl(p.fit-c,0,1)});this.bench.forEach(b=>b.forEach(p=>p.fit=Math.min(1,p.fit+.03)));this.P.forEach(tire)}
  canSub(t){return this.subs[t]>0&&/^(pre|half|timeout|walk|toss)$/.test(this.phase)&&!this.o.train&&!this.o.endless}
  sub(t,slot,k){const p=this.P[t*7+slot],b=this.bench[t][k];if(!p||!b||p.susp||!this.canSub(t))return false;for(const f of MAN){const v=p[f];p[f]=b[f];b[f]=v}tire(p);this.subs[t]--;this.made[t]++;
-  if(p.on&&this.phase!=='half'){p.x=-SEAT.x-.5;p.z=this.side(t)*(SEAT.z+k*SEAT.gap);p.vx=p.vz=0;p.yaw=-Math.PI/2}
+  let was=null;if(p.on&&this.phase!=='half'){was={x:p.x,z:p.z,yaw:p.yaw};p.bk=-1;p.x=-SEAT.x-.1;p.z=this.side(t)*(SEAT.z+k*SEAT.gap);p.vx=p.vz=0;p.yaw=-Math.PI/2}
   if(this.phase==='pre'){if(this.raider===p||this.turn===t){this.raider=this.raider.on?this.raider:this.raidersList(t)[0]}this.formation()}
-  this.on('sub',{t,p,off:b,k});return true}
+  this.on('sub',{t,p,off:b,k,was});return true}
  canTime(t){return this.to[t]>0&&!this.o.train&&!this.o.endless&&this.phase==='pre'&&!this.golden&&!this.so}
  timeout(t){if(!this.canTime(t))return false;this.to[t]--;this.phase='timeout';this.pt=0;this.toT=t;this.P.forEach(p=>{p.act=null;p.st='idle'});this.on('timeout',{t});return true}
  endTime(){if(this.phase!=='timeout')return;this.rest(.22);this.P.forEach(tire);this.toPre()}
@@ -170,7 +172,7 @@ class Match{
  do_toss(dt){for(const p of this.P)if(p.on){this.walk(p,p.hx,p.hz,dt,2.6);if(hyp(p.vx,p.vz)<.4)this.face(p,p.team?0:Math.PI,dt,8)}this.crowdOut(this.P,.62)}
  tossDone(first){if(this.phase!=='toss')return;this.first=first;this.turn=first;this.P.forEach(p=>p.cp=false);this.toPre()}
  startRaid(){
-  const t=this.turn;this.phase='raid';this.formation();this.raids++;this.raider.raids++;
+  const t=this.turn;this.phase='raid';this.P.forEach(p=>p.bk=0);this.formation();this.raids++;this.raider.raids++;
   this.rt=30;this.breath=100;this.s=-this.side(t);// s: +1 when raid goes toward +z
   this.maxd=0;this.baulk=false;this.bonus=false;this.touches=[];this.G=null;this.gcd=1.2;this.duo=null;this.flags={};this.taps=0;this.ev=0;this.raider.cb=0;this.raider.ct=9;this.close=null;if(this.so)this.so.used[t].push(this.raider);
   this.nDef=this.active(1-t).length;this.stat[t].raids++;
@@ -241,9 +243,10 @@ class Match{
   if(this.phase==='raid'||this.phase==='struggle'||this.phase==='post')this.bound();
  }
  do_pre(dt){
-  for(const p of this.P)if(p.on){this.walk(p,p.hx,p.hz,dt,cl(hyp(p.hx-p.x,p.hz-p.z)/Math.max(.4,this.preLen-.25-this.pt),p===this.raider?2.2:3.4,5.4));this.face(p,p.team===this.turn?(p.team?0:Math.PI):Math.atan2(this.raider.x-p.x,this.raider.z-p.z),dt)}
+  for(const p of this.P)if(p.on){const d=hyp(p.hx-p.x,p.hz-p.z);this.walk(p,p.hx,p.hz,dt,cl(d/Math.max(.4,this.preLen-.25-this.pt),p===this.raider&&d<3?2.2:3.4,this.go?6:5.2));
+   this.face(p,d>1.5&&hyp(p.vx,p.vz)>1.2?Math.atan2(p.vx,p.vz):p.team===this.turn?(p.team?0:Math.PI):Math.atan2(this.raider.x-p.x,this.raider.z-p.z),dt)}
   if(this.wantTo!=null&&this.pt>.5){const t=this.wantTo;this.wantTo=null;if(this.timeout(t))return}
-  if(this.pt>this.preLen)this.startRaid();
+  if((this.go||this.pt>this.preLen)&&(this.ready()||(this.gw+=dt)>1.8))this.startRaid();
  }
  walk(p,x,z,dt,s){const dx=x-p.x,dz=z-p.z,d=hyp(dx,dz);const v=d>.08?Math.min(s,d*4):0;this.steer(p,d>1e-4?dx/d*v:0,d>1e-4?dz/d*v:0,dt,9);this.move(p,dt)}
  steer(p,vx,vz,dt,k){const a=1-Math.exp(-dt*k);p.vx+=(vx-p.vx)*a;p.vz+=(vz-p.vz)*a}
@@ -281,9 +284,9 @@ class Match{
   if(!r.push){const lim=this.touches.length?C.HW-.1:C.PLAY-.05;r.x=cl(r.x,-lim,lim);if(r.z*s>C.END-.15)r.z=s*(C.END-.15)}
   const d=this.depth(r);this.maxd=Math.max(this.maxd,d);
   // --- lines
-  if(!this.baulk&&d>C.BAULK){this.baulk=true;this.on('baulk',{});if(this.so&&!r.push){this.bonus=true;this.on('bonus',{p:r})}}
+  if(!this.baulk&&d>C.BAULK){this.baulk=true;this.on('baulk',{});if(this.so&&!r.push){this.bonus=true;this.bonusT=this.t;this.on('bonus',{p:r})}}
   if((this.hT-=dt)<0){this.hT=.1;const u=-r.x*s,i=cl(Math.floor((u+5)),0,9),j=cl(Math.floor(d/6.5*7),0,6);this.heat[r.team][j*10+i]+=.1}
-  if(!this.bonus&&!this.so&&this.nDef>=6&&d>C.BONUS&&!r.push){this.bonus=true;this.on('bonus',{p:r})}
+  if(!this.bonus&&!this.so&&this.nDef>=6&&d>C.BONUS&&!r.push){this.bonus=true;this.bonusT=this.t;this.on('bonus',{p:r})}
   // --- clocks
   if(this.rt<10&&!this.flags.t10){this.flags.t10=1;this.on('timelow',{})}
   if(this.breath<22&&!this.flags.lb){this.flags.lb=1;this.on('lowbreath',{})}
@@ -300,9 +303,9 @@ class Match{
   for(const p of this.active(1-r.team)){if(p.touched||(a.hit&&a.hit>2))continue;
    const dx=p.x-r.x,dz=p.z-r.z,d=hyp(dx,dz);const an=Math.abs(wrap(Math.atan2(dx,dz)-r.yaw));
    const rc=m.reach*(.87+r.skl*.15),ok=m.behind?an>1.6:an<(m.wide||.85);
-   if(d<rc&&ok){a.hit=(a.hit||0)+1;p.mg=rc-d;this.touch(p,a.n)}else if(ok&&d<rc+.3)this.close=p}
+   if(d<rc&&ok){a.hit=(a.hit||0)+1;p.mg=rc-d;this.touch(p,a.n)}else if(ok&&d<rc+.3){this.close=p;this.closeT=this.t}}
  }
- touch(p,how){if(p.touched)return;p.touched=true;this.touches.push(p);this.spot('touch',p.x,p.z);this.charge(this.turn,20);this.raider.use[how==='drive'?3:0]+=1;this.on('touch',{p,how,n:this.touches.length,raider:this.raider})}
+ touch(p,how){if(p.touched)return;p.touched=true;p.tt=this.t;p.th=how;this.touches.push(p);this.spot('touch',p.x,p.z);this.charge(this.turn,20);this.raider.use[how==='drive'?3:0]+=1;this.on('touch',{p,how,n:this.touches.length,raider:this.raider})}
  /* ---- defenders ---- */
  defenders(dt){
   const r=this.raider,t=1-this.turn,D=this.active(t),s=this.s,L=this.L,d=this.depth(r);
@@ -442,7 +445,7 @@ class Match{
   const t=this.turn,o=1-t,r=this.raider,ev={out,why,raider:r,team:t,pts:0,dpts:0,bonus:this.bonus,touches:[...this.touches],tacklers:[...T],superRaid:false,superTackle:false,allout:-1,user:this.isUserRaid()};
   if(this.o.train){this.phase='post';this.pt=0;this.last=ev;r.push=null;this.P.forEach(p=>{p.act=null;if(p.st!=='down')p.st='idle'});this.on('trainend',ev);return}
   if(this.o.endless){this.endRun(ev);this.settle(ev,T,ev.out);return}
-  const call=this.fixing?null:this.referee(ev);if(call){ev.call=call;this.snap=this.freeze(ev);if(call.kind==='touch'&&call.wrong){if(call.give){this.touches.push(call.p)}else this.touches=this.touches.filter(p=>p!==call.p)}if(call.kind==='bonus'&&call.wrong)this.bonus=!!call.give;ev.bonus=this.bonus;ev.touches=[...this.touches]}
+  const call=this.fixing?null:this.referee(ev);if(call||ev.may)this.snap=this.freeze(ev);if(call){ev.call=call;if(call.kind==='touch'&&call.wrong){if(call.give){this.touches.push(call.p)}else this.touches=this.touches.filter(p=>p!==call.p)}if(call.kind==='bonus'&&call.wrong)this.bonus=!!call.give;ev.bonus=this.bonus;ev.touches=[...this.touches]}
   if(why==='foul'){ev.card=this.card;if(this.card.k!=='green')ev.tech=1}
   const S=this.stat;
   if(!out){
@@ -466,18 +469,25 @@ class Match{
   this.settle(ev,T,out);
  }
  /* ---- referee and video review. A close call can be wrong, and the side it hurts may ask for the pictures ---- */
- referee(ev){if(!this.o.user||this.o.two||this.o.review===false||this.so||ev.why!=='home')return null;const t=ev.team,o=1-t,own=this.touches.filter(p=>!p.byGrab),lim=[1,2,3,3][this.o.level]??2,L=[];
-  const can=q=>this.rv[q]>0&&this.badCalls<lim;
-  if(own.length&&can(t)&&R()<.075)L.push({t,kind:'touch',p:own[own.length-1],wrong:true,give:false});
-  if(this.close&&!this.close.touched&&this.close.on&&can(o)&&R()<.2)L.push({t:o,kind:'touch',p:this.close,wrong:true,give:true});
-  if(this.bonus&&!own.length&&can(t)&&R()<.1)L.push({t,kind:'bonus',wrong:true,give:false});
-  if(!L.length&&R()<.15){if(this.close&&!this.close.touched&&this.close.on)L.push({t,kind:'touch',p:this.close,wrong:false,give:false});else{const p=own.find(p=>p.mg<.12);if(p)L.push({t:o,kind:'touch',p,wrong:false,give:true})}}
-  const c=L[0];if(c&&this.rv[c.t]>0){if(c.wrong)this.badCalls++;return c}return null}
- freeze(ev){const cp=o=>JSON.parse(JSON.stringify(o));return{ev,touches:[...this.touches],bonus:this.bonus,score:[...this.score],stat:cp(this.stat),empty:[...this.empty],pw:[...this.pw],outq:this.outq.map(q=>[...q]),lastLead:this.lastLead,log:this.log.length,spots:this.spots.length,P:this.P.map(p=>({p,on:p.on,x:p.x,z:p.z,st:p.st,raidPts:p.raidPts,tackPts:p.tackPts,tacks:p.tacks,use:[...p.use],fit:p.fit,susp:p.susp})),B:this.bench.map(b=>b.map(p=>p.fit))}}
+ referee(ev){if(!this.o.user||this.o.two||this.o.review===false||this.so||ev.why!=='home')return null;const t=ev.team,o=1-t,own=this.touches.filter(p=>!p.byGrab),lim=[2,3,4,4][this.o.level]??3,L=[];
+  const can=q=>this.rv[q]>0&&this.badCalls<lim,miss=this.close&&!this.close.touched&&this.close.on?this.close:null;
+  // the longer the match goes without a close call, the likelier the next one is
+  const f=this.rq=(this.rq??2)+.9,hit=x=>R()<Math.min(.85,x*f);
+  if(own.length&&can(t)&&hit(.045))L.push({t,kind:'touch',p:own[own.length-1],wrong:true,give:false});
+  if(miss&&can(o)&&hit(.09))L.push({t:o,kind:'touch',p:miss,wrong:true,give:true});
+  if(this.bonus&&!own.length&&can(t)&&hit(.06))L.push({t,kind:'bonus',wrong:true,give:false});
+  if(!L.length&&hit(.055)){if(miss)L.push({t,kind:'touch',p:miss,wrong:false,give:false});else{const p=own.find(p=>p.mg<.15);if(p)L.push({t:o,kind:'touch',p,wrong:false,give:true})}}
+  const c=L[0];if(c&&this.rv[c.t]>0){if(c.wrong)this.badCalls++;this.rq=0;return c}
+  // no close call, but the player can still ask
+  if(this.rv[0]>0){if(t===0){if(miss)ev.may={t:0,kind:'touch',p:miss,wrong:false,give:false}}else if(own.length)ev.may={t:0,kind:'touch',p:[...own].sort((a,b)=>(a.mg??9)-(b.mg??9))[0],wrong:false,give:true};else if(this.bonus)ev.may={t:0,kind:'bonus',wrong:false,give:true}}
+  return null}
+ freeze(ev){const cp=o=>JSON.parse(JSON.stringify(o));return{ev,out:ev.out,why:ev.why,touches:[...this.touches],bonus:this.bonus,score:[...this.score],stat:cp(this.stat),empty:[...this.empty],pw:[...this.pw],outq:this.outq.map(q=>[...q]),lastLead:this.lastLead,log:this.log.length,spots:this.spots.length,P:this.P.map(p=>({p,on:p.on,x:p.x,z:p.z,st:p.st,raidPts:p.raidPts,tackPts:p.tackPts,tacks:p.tacks,use:[...p.use],fit:p.fit,susp:p.susp})),B:this.bench.map(b=>b.map(p=>p.fit))}}
+ /* the player may question any decision that went against him, not only the close ones */
+ askReview(){const s=this.snap;if(this.phase!=='post'||!s||s.ev.call||!s.ev.may||this.rv[0]<1)return null;s.ev.call=s.ev.may;return s.ev}
  /* the review is over: true if the decision was changed. A right review is kept for later */
  review(){const s=this.snap,c=s&&s.ev.call;if(!c)return null;this.snap=null;if(!c.wrong){this.rv[c.t]--;return false}
   this.score=s.score;this.stat=s.stat;this.empty=s.empty;this.pw=s.pw;this.outq=s.outq;this.lastLead=s.lastLead;this.log.length=s.log;this.spots.length=s.spots;s.P.forEach(o=>{const p=o.p;for(const k in o)if(k!=='p')p[k]=o[k]});this.bench.forEach((b,t)=>b.forEach((p,i)=>p.fit=s.B[t][i]));
-  this.touches=s.touches;this.bonus=s.bonus;this.fixing=true;this.end(s.ev.out,s.ev.why,s.ev.tacklers);this.fixing=false;return true}
+  this.touches=s.touches;this.bonus=s.bonus;this.fixing=true;this.end(s.out,s.why,s.ev.tacklers);this.fixing=false;return true}
  settle(ev,T,out){
   const r=ev.raider;this.last=ev;this.phase='post';this.pt=0;this.G2=T;r.act=null;r.push=null;r.drive=0;
   this.P.forEach(p=>{p.act=null;if(p.st!=='down'&&p.st!=='hold')p.st='idle'});
@@ -486,13 +496,16 @@ class Match{
  }
  /* the bench is beside the mat, along each team's own half */
  seat(p){return{x:SEAT.x,z:this.side(p.team)*(SEAT.z+p.i*SEAT.gap)}}
- offBench(p){const q=this.seat(p);p.on=true;p.x=q.x+.45;p.z=q.z;p.vx=p.vz=0;p.yaw=Math.PI/2}
- revive(t,n){while(n-->0&&this.outq[t].length)this.offBench(this.outq[t].shift())}
+ offBench(p,k=0){p.on=true;p.vx=p.vz=0;p.bk=.3+k*.35;if(!p.seen){const q=this.seat(p);p.x=q.x+.45;p.z=q.z;p.yaw=Math.PI/2}}
+ revive(t,n){let k=0;while(n-->0&&this.outq[t].length)this.offBench(this.outq[t].shift(),k++)}
+ /* he gets up, steps over his own side line and waits there for the next raid */
+ comeIn(p,dt){if(p.bk>0){p.bk-=dt;if(p.bk<=0)p.bk=-1;this.steer(p,0,0,dt,8);return}const s=this.side(p.team);this.walk(p,-4.15+(p.i%3)*.5,s*cl(SEAT.z+.3+p.i*.48,2.7,5.6),dt,3.5);this.face(p,hyp(p.vx,p.vz)>.5?Math.atan2(p.vx,p.vz):Math.atan2(this.raider.x-p.x,this.raider.z-p.z),dt,9)}
  /* a tap moves things along: straight to the next raid, or start a rival's raid */
- skip(){if(this.phase==='post'&&this.pt>.7&&!this.wait){this.next();return true}if(this.phase==='pre'&&this.pt>.9&&!this.human(this.turn)){this.startRaid();return true}return false}
+ skip(){if(this.phase==='post'&&this.pt>.7&&!this.wait){this.next();return true}if(this.phase==='pre'&&this.pt>.9&&!this.human(this.turn)&&!this.go){this.go=true;return true}return false}
  do_post(dt){
   const ev=this.last;
   for(const p of this.P){
+   if(p.away)continue;if(p.bk&&p.on){this.comeIn(p,dt);continue}
    if(p.st==='down'){p.dn-=dt;if(p.dn<=0)p.st=p.touched?'sad':'idle';this.steer(p,0,0,dt,8);this.move(p,dt);continue}
    if(p===ev.raider){if(p.st==='win'||(!ev.out)){this.steer(p,0,-this.s*(this.pt<.75?2.2:0),dt,6);this.move(p,dt)}else this.steer(p,0,0,dt,9);continue}
    this.steer(p,0,0,dt,7);this.move(p,dt);
@@ -500,9 +513,9 @@ class Match{
    if(p.st==='idle'&&this.pt>.35&&ev.dpts&&p.team!==ev.team)p.st='win';
    if(p.st==='idle'&&this.pt>.35&&(ev.pts>1&&p.team===ev.team||ev.allout>=0&&p.team!==ev.allout))p.st='win';
   }
-  const U=this.P.filter(p=>p.on&&!(p.up>.25)&&p.st!=='pin'&&p.st!=='tackled'&&p.st!=='down');if(ev.out)U.forEach(p=>this.room(p,ev.raider,dt));for(let i=0;i<U.length;i++)for(let j=i+1;j<U.length;j++){const a=U[i],b=U[j],x=b.x-a.x||.01,z=b.z-a.z||.01,l=hyp(x,z);if(l<1.05){const k=(1.05-l)*Math.min(.5,dt*3);a.x-=x/l*k;a.z-=z/l*k;b.x+=x/l*k;b.z+=z/l*k}}
+  const U=this.P.filter(p=>p.on&&!(p.bk>0)&&!(p.up>.25)&&p.st!=='pin'&&p.st!=='tackled'&&p.st!=='down');if(ev.out)U.forEach(p=>this.room(p,ev.raider,dt));for(let i=0;i<U.length;i++)for(let j=i+1;j<U.length;j++){const a=U[i],b=U[j],x=b.x-a.x||.01,z=b.z-a.z||.01,l=hyp(x,z);if(l<1.05){const k=(1.05-l)*Math.min(.5,dt*3);a.x-=x/l*k;a.z-=z/l*k;b.x+=x/l*k;b.z+=z/l*k}}
   if(ev.out&&ev.raider.st==='tackled')for(const p of U){const x=p.x-ev.raider.x,z=p.z-ev.raider.z,l=hyp(x,z)||.1;if(l<1.95){const k=(1.95-l)*Math.min(1,dt*2.6);p.x+=x/l*k;p.z+=z/l*k}}
-  if(this.pt>(this.o.train?1.1:this.o.endless&&!ev.out?1.9:ev.out&&ev.tacklers.length?3.7:2.7)&&!this.wait)this.next();
+  if(this.pt>(this.o.train?1.1:this.o.endless&&!ev.out?1.9:ev.out&&ev.tacklers.length?3.7:ev.may?3.4:2.7)&&!this.wait)this.next();
  }
  next(){
   if(this.o.train){this.turn=this.o.firstRaid||0;this.P.forEach(p=>{p.on=p.team===0?p.i===0||!this.o.solo:p.i<(this.o.nd||7)});this.toPre();return}
@@ -511,7 +524,7 @@ class Match{
   if(this.golden){this.golden++;if(this.golden%2===1&&this.so.s[0]!==this.so.s[1]||this.golden>13){this.finish();return}}
   else if(this.so){this.so.n++;if(this.so.n>=10){if(this.so.s[0]!==this.so.s[1]){this.finish();return}this.golden=1;this.on('golden',{})}}
   else if(this.clock<=0){
-   if(this.half===1){this.hs.push([...this.score]);this.half=2;this.rest(.4);this.P.forEach(tire);this.to=[1,1];this.clock=this.o.half;this.turn=1-this.first;this.phase='half';this.pt=0;this.empty=[0,0];this.on('half',{});return}
+   if(this.half===1){this.hs.push([...this.score]);this.half=2;this.rest(.4);this.P.forEach(tire);this.to=[1,1];this.rv=[1,1];this.clock=this.o.half;this.turn=1-this.first;this.phase='half';this.pt=0;this.empty=[0,0];this.on('half',{});return}
    if(this.score[0]===this.score[1]){this.so={n:0,s:[0,0],used:[[],[]],log:[[],[]]};this.turn=this.first;this.on('shootout',{});this.toPre();return}
    this.finish();return
   }

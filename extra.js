@@ -6,7 +6,7 @@ const P={asking:false},HOME='https://darshitgadhiya26.github.io/khel-kabaddi/';l
 const later=(s,f)=>{const M=G.m,t=setTimeout(()=>{if(G.m===M&&G.mode==='play')G.paused?later(.4,f):f()},s*1000);tm.push(t);return t};
 /* one panel at the foot of the screen for questions during a match */
 const ask=(h,css='')=>{const e=$('#xt');panel=h;e.style.cssText=css;e.innerHTML=h;e.classList.toggle('hide',!h);$('#hud').classList.toggle('ask',!!h)};
-P.hide=()=>{$('#xt').classList.add('hide');$('#two').classList.add('hide')};P.off=()=>{tm.forEach(clearTimeout);tm=[];ask('');P.asking=false;G.rvw=null;$('#xc').classList.add('hide');$('#xl').classList.add('hide');P.shot=null;best=0};
+P.hide=()=>{$('#xt').classList.add('hide');$('#two').classList.add('hide')};P.off=()=>{tm.forEach(clearTimeout);tm=[];ask('');P.asking=false;G.rvw=null;$('#xc').classList.add('hide');$('#xl').classList.add('hide');P.shot=null;best=0;P.rpd=-1;sigR='';$('#rvb').classList.add('hide');$('#rpb').classList.add('hide')};
 const who=p=>`no. ${p.num} ${p.name}`;
 
 /* ---------- toss ---------- */
@@ -24,18 +24,27 @@ P.close=(M,e)=>{m=M;const c=e.call,T=m.teams[c.t],mine=c.t===0;later(.5,()=>TALK
  const leave=()=>{P.asking=false;ask('');m.wait=false};
  if(!mine){later(1.5,()=>{if(R()<(c.wrong?.7:.12))review(e);else leave()});return}
  later(.9,()=>{P.asking=true;let z;ask(`<div class="xi">${m.rv[0]}<small>left</small></div><div><h3>Close call</h3><p>${esc(callText(c))} ${c.give?'Was he really touched?':'Did you see it?'}</p><div class="xb"><button data-c="1">Ask for a video review</button><button data-c="0">Accept it</button></div></div>`,tst(T));SND.fx('ready');z=later(6,leave);$$('#xt .xb button').forEach(b=>b.onclick=()=>{clearTimeout(z);SND.fx('ui');if(+b.dataset.c)review(e);else leave()})})};
-function review(e){const c=e.call,T=m.teams[c.t];P.asking=true;ask('');toast('Video review',`${T.name} ask for the pictures`,T.a);TALK.ev('review',{});K.arena().led('VIDEO REVIEW','#0f8b8d');
- later(1.2,()=>{const end=()=>{const over=m.review();TALK.ev('verdict',{over});P.asking=false;if(!over)toast('Decision stands',`${T.name} have no review left`,'#34122a');SND.fx(over?'dhol':'thud',8);m.wait=true;m.pt=0;later(1.9,()=>{m.wait=false;m.pt=99;K.arena().led('KHEL KABADDI')})};
-  const n=G.repN||0;if(!still&&buf.length>20){G.rvw=end;startReplay();if((G.repN||0)===n){G.rvw=null;end()}}else end()})}
+function review(e){const c=e.call,T=m.teams[c.t],M=m,bn=c.kind==='bonus',yes=c.wrong?!c.give:!!c.give;P.asking=true;P.rpd=m.raids;ask('');toast('Video review',`${T.name} ask for the pictures`,T.a);TALK.ev('review',{});K.arena().led('VIDEO REVIEW','#0f8b8d');
+ later(1.1,()=>{const end=()=>{const over=m.review();TALK.ev('verdict',{over});P.asking=false;if(!over)toast('Decision stands',`${T.name} have no review left in this half`,'#34122a');SND.fx(over?'dhol':'thud',8);m.wait=true;m.pt=0;later(1.9,()=>{m.wait=false;m.pt=99;K.arena().led('KHEL KABADDI')})};
+  // when it happened, on the clock the pictures use
+  const w=bn?m.bonusT:c.p.touched||yes?c.p.tt:m.closeT;end.at=w==null?G.endT:G.time-(m.t-w);end.p=bn?null:c.p;end.yes=yes;
+  end.q=`<u>${bn?'Did he cross the bonus line?':`Did the raider touch ${esc(who(c.p))}?`}</u>`;end.a=`<strong>${bn?(yes?'Bonus':'No bonus'):yes?'Touch':'No touch'}</strong><u>${c.wrong?'The referee changes his decision':'The referee was right'}</u>`;
+  if(buf.length>20){G.rvw=end;startReplay()}else end()})}
+/* two buttons after a raid: question the decision, or see it again */
+const rvOn=()=>m&&G.mode==='play'&&m.phase==='post'&&m.snap&&!m.last.call&&m.last.may&&m.rv[0]>0&&!P.asking&&!G.rep&&m.pt>.45,rpOn=()=>m&&G.mode==='play'&&m.phase==='post'&&!m.o.endless&&!m.o.train&&!m.o.two&&m.last.why!=='foul'&&(m.last.pts||m.last.dpts)&&!m.last.call&&m.last.allout<0&&!P.asking&&!G.rep&&!G.repAt&&P.rpd!==m.raids&&buf.length>20&&m.pt>.45;
+P.rpSeen=()=>{P.rpd=G.m.raids};
+P.askRv=()=>{if(!rvOn()||G.paused)return;const e=m.askReview();if(!e)return;G.repAt=0;m.wait=true;SND.fx('ui');review(e)};
+P.askRep=()=>{if(!rpOn()||G.paused)return;P.rpd=m.raids;m.wait=true;SND.fx('ui');startReplay()};
+$('#rvb').addEventListener('click',()=>P.askRv());$('#rpb').addEventListener('click',()=>P.askRep());let sigR='';
 P.fixed=(M,e)=>{const T=M.teams[e.pts?e.team:1-e.team];toast('Decision changed',e.call===undefined&&e.pts?`Raid +${e.pts} for ${M.teams[e.team].name}`:'No point on that raid','#0f8b8d');SND.cheer(1,2.5)};
 /* a card for a dangerous tackle */
 P.card=(M,e)=>{const c=$('#xc'),p=e.p,k={green:['Green card','A warning'],yellow:['Yellow card','Two raids off the mat, and a point to the raiders'],red:['Red card','Off for the rest of the match, and a point to the raiders']}[e.k];c.className='c'+e.k;c.innerHTML=`<i>${p.num}</i><div><b>${k[0]}</b><span>${esc(p.name)}: dangerous dash. ${k[1]}.</span></div>`;SND.fx('thud');buzz(80);later(3,()=>c.classList.add('hide'))};
 
 /* ---------- during a match ---------- */
 let sigD='',sigT='';
-P.hud=M=>{m=M;if(panel.includes('id="coin"')&&m.phase!=='toss')ask('');if(two)$('#two').classList.toggle('hide',/toss|full|half/.test(m.phase)||!!G.rep);const x=$('#xt');if(panel&&x.classList.contains('hide')&&!G.rep)x.classList.remove('hide');if(panel&&G.rep)x.classList.add('hide');
+P.hud=M=>{m=M;{const a=rvOn(),b=rpOn(),k=(a?m.rv[0]:0)+'|'+(b?1:0);if(k!==sigR){sigR=k;$('#rvb').classList.toggle('hide',!a);$('#rpb').classList.toggle('hide',!b);if(a){$('#rvb i').textContent=m.rv[0];$('#rvb').setAttribute('aria-label',`Ask for a video review, ${m.rv[0]} left`)}}}if(panel.includes('id="coin"')&&m.phase!=='toss')ask('');if(two)$('#two').classList.toggle('hide',/toss|full|half/.test(m.phase)||!!G.rep);const x=$('#xt');if(panel&&x.classList.contains('hide')&&!G.rep)x.classList.remove('hide');if(panel&&G.rep)x.classList.add('hide');
  const s=m.so,k=s?s.log.map(l=>l.join()).join('|')+(m.golden||''):'';if(k!==sigD||!!s===$('#xd').classList.contains('hide')){sigD=k;const d=$('#xd');d.classList.toggle('hide',!s);if(s)d.innerHTML=[0,1].map(t=>`<span style="--c:${m.teams[t].a}">${[0,1,2,3,4].map(i=>{const v=s.log[t][i];return`<i class="${v==null?'':v>0?'on':'no'}">${v==null?'':v>0?v:'x'}</i>`}).join('')}</span>`).join('')}
- if(m.o.two)twoHud();const sk=m.phase==='post'&&!m.o.two&&!P.asking&&!G.rvw&&m.pt>(m.last.tacklers.length?1.5:.8)&&!m.last.call&&m.last.why!=='foul'||m.phase==='pre'&&!m.human(m.turn)&&m.pt>.9;const q=sk?(touchy?'Tap to skip':'Click or press Enter to skip'):'';if(q!==sigT){sigT=q;const e=$('#xs');e.textContent=q;e.classList.toggle('hide',!q)}};
+ if(m.o.two)twoHud();const sk=m.phase==='post'&&!m.o.two&&!P.asking&&!G.rvw&&m.pt>(m.last.tacklers.length?1.5:.8)&&!m.last.call&&m.last.why!=='foul'||m.phase==='pre'&&!m.human(m.turn)&&m.pt>.9&&!m.go;const q=sk?(touchy?'Tap to skip':'Click or press Enter to skip'):'';if(q!==sigT){sigT=q;const e=$('#xs');e.textContent=q;e.classList.toggle('hide',!q)}};
 /* the television strip between raids: one fact at a time */
 P.pre=(M,e)=>{m=M;if(m.o.endless||m.o.train||m.o.two||m.raids<4||m.raids%4||m.so)return;const S=m.stat,pc=t=>S[t].raids?Math.round(S[t].good/S[t].raids*100):0,L=[()=>['Raid success',pc(0)+'%',pc(1)+'%'],()=>['Tackle points',S[0].tackle,S[1].tackle],()=>['Bonus points',S[0].bonus,S[1].bonus],()=>{const b=t=>m.men(t).sort((a,b)=>b.raidPts-a.raidPts)[0];return['Top raider',`${b(0).name} ${b(0).raidPts}`,`${b(1).name} ${b(1).raidPts}`]}];
  const[l,a,b]=L[(m.raids/4-1)%4](),x=$('#xl');x.innerHTML=`<b style="${tst(m.teams[0])}">${esc(a)}</b><span>${l}</span><b style="${tst(m.teams[1])}">${esc(b)}</b>`;x.className='on';later(3.1,()=>x.classList.add('hide'))};
