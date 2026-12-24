@@ -11,6 +11,9 @@ const CG=window.CG={env:'none',device:null,locale:'en',muted:false,onMute:null,a
   safe(()=>s.game.loadingStart());
   const i=safe(()=>s.user.systemInfo);if(i){CG.device=i.device&&i.device.type||null;CG.locale=i.locale||'en'}
   const st=x=>{CG.muted=!!(x&&x.muteAudio);CG.onMute&&CG.onMute(CG.muted)};st(safe(()=>s.game.settings));safe(()=>s.game.addSettingsChangeListener(st))},
+ /* a challenge travels inside CrazyGames' own invite link */
+ invite(){return CG.ok()?safe(()=>sdk().game.getInviteParam('c'))||null:null},
+ link(c){return CG.ok()?safe(()=>sdk().game.inviteLink({c}))||null:null},
  loaded(){if(CG.ok())safe(()=>sdk().game.loadingStop())},
  play(on){if(CG.ok())safe(()=>on?sdk().game.gameplayStart():sdk().game.gameplayStop())},
  happy(){if(CG.ok())safe(()=>sdk().game.happytime())},

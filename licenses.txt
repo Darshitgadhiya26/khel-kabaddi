@@ -1,4 +1,4 @@
-Dum Kabaddi: third-party material
+Khel Kabaddi: third-party material
 
 three.js r147. Copyright 2010-2022 Three.js Authors. MIT License: https://github.com/mrdoob/three.js/blob/master/LICENSE
 Teko and Mukta fonts. SIL Open Font License 1.1: https://openfontlicense.org

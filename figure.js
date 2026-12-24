@@ -137,8 +137,9 @@ function paint(tm,p,seed){
   if(!f){g.globalAlpha=.16;for(const s of[-1,1]){g.fillStyle='#000';g.beginPath();g.ellipse(X(s*.125),Y(.555),12,4,0,0,7);g.fill()}g.globalAlpha=1}
   // jersey
   R(-.34,.86,.68,.67,A);
-  g.fillStyle=B;for(const s of[-1,1]){g.beginPath();g.moveTo(X(s*.24),Y(1.53));g.lineTo(X(s*.12),Y(1.2));g.lineTo(X(s*.15),Y(.84));g.lineTo(X(s*.3),Y(.84));g.lineTo(X(s*.3),Y(1.53));g.fill()}
-  g.fillStyle=mix(A,'#ffffff',.55);for(const s of[-1,1]){g.beginPath();g.moveTo(X(s*.115),Y(1.2));g.lineTo(X(s*.125),Y(1.2));g.lineTo(X(s*.155),Y(.84));g.lineTo(X(s*.145),Y(.84));g.fill()}
+  pattern(tm.pat,g,X,Y,R,A,B,S,f);
+  if(!tm.pat)g.fillStyle=B;if(!tm.pat)for(const s of[-1,1]){g.beginPath();g.moveTo(X(s*.24),Y(1.53));g.lineTo(X(s*.12),Y(1.2));g.lineTo(X(s*.15),Y(.84));g.lineTo(X(s*.3),Y(.84));g.lineTo(X(s*.3),Y(1.53));g.fill()}
+  g.fillStyle=mix(A,'#ffffff',.55);if(!tm.pat)for(const s of[-1,1]){g.beginPath();g.moveTo(X(s*.115),Y(1.2));g.lineTo(X(s*.125),Y(1.2));g.lineTo(X(s*.155),Y(.84));g.lineTo(X(s*.145),Y(.84));g.fill()}
   R(-.36,1.3,.045,.3,A);R(.315,1.3,.045,.3,A);
   g.fillStyle=skin;g.beginPath();if(f)g.ellipse(X(0),Y(1.53),.075*S,.03*S,0,0,7);else{g.moveTo(X(-.075),Y(1.56));g.lineTo(X(0),Y(1.43));g.lineTo(X(.075),Y(1.56))}g.fill();
   g.strokeStyle=B;g.lineWidth=3.5;g.beginPath();if(f)g.ellipse(X(0),Y(1.53),.075*S,.03*S,0,0,Math.PI);else{g.moveTo(X(-.08),Y(1.56));g.lineTo(X(0),Y(1.425));g.lineTo(X(.08),Y(1.56))}g.stroke();
@@ -149,12 +150,23 @@ function paint(tm,p,seed){
   R(-.28,.638,.56,.297,B);R(-.28,.925,.56,.018,mix(B,'#ffffff',.5));for(const s of[-1,1])R(s*.205-.02,.638,.04,.3,A);R(-.28,.645,.56,.012,A);
   const pad=r()<.75;if(pad){for(const s of[-1,1]){g.fillStyle='#191517';g.fillRect(X(s*.125)-20,Y(.575),40,.14*S)}}
   R(-.3,.07,.6,.13,'#f3efe9');R(-.3,.165,.6,.014,A);R(-.3,0,.6,.085,lum(A)>.75?B:A);R(-.3,0,.6,.022,'#f6f3ee');
+  // the season's best raider and best tackler wear long sleeves, the captain an armband
+  {const q=tm.slvR===p.i?'#ffb21e':tm.slvT===p.i?'#25b8ff':'';if(q)for(const s of[-1,1]){R(s>0?.36:-.66,1.3,.3,.3,q);R(s>0?.38:-.4,1.3,.02,.3,'#fff6ea');R(s>0?.62:-.64,1.3,.02,.3,'#fff6ea')}
+   if(tm.cap===p.i){R(.415,1.3,.075,.3,'#fff6ea');R(.43,1.3,.045,.3,'#e2472f')}}
   // wrist bands
   const wb=r();if(wb<.55)R(.63,1.3,.045,.3,'#f3efe9');if(wb>.35)R(-.675,1.3,.045,.3,A);
   g.restore();
  }
  const t=new THREE.CanvasTexture(c);t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;t.encoding=THREE.sRGBEncoding;t.skin=skin;return t;
 }
+/* shirt designs for clubs people make themselves. No design = the side panels every original club has */
+function pattern(k,g,X,Y,R,A,B,S,f){if(!k)return;g.save();g.beginPath();g.rect(X(-.34),Y(1.53),.68*S,.67*S);g.clip();
+ if(k==='stripes')for(let i=-3;i<=3;i+=2)R(i*.062-.031,.84,.062,.72,B);
+ else if(k==='hoops')for(let i=0;i<4;i++)R(-.36,.9+i*.17,.72,.085,B);
+ else if(k==='halves')R(f?-.36:0,.84,.36,.72,B);
+ else if(k==='sash'){g.fillStyle=B;const s=f?-1:1;g.beginPath();g.moveTo(X(-.3*s),Y(1.56));g.lineTo(X(-.12*s),Y(1.56));g.lineTo(X(.32*s),Y(.94));g.lineTo(X(.32*s),Y(.78));g.lineTo(X(.2*s),Y(.84));g.fill()}
+ else if(k==='chevron'){g.fillStyle=B;for(const d of[0,.17]){g.beginPath();g.moveTo(X(-.36),Y(1.4-d));g.lineTo(X(0),Y(1.2-d));g.lineTo(X(.36),Y(1.4-d));g.lineTo(X(.36),Y(1.31-d));g.lineTo(X(0),Y(1.11-d));g.lineTo(X(-.36),Y(1.31-d));g.fill()}}
+ g.restore()}
 /* how each head looks: hair style, beard, skin, headband. The star always stands out */
 const HAIR=[[.0035,.011,.003,.0022,0,0],[.005,.017,.016,.002,0,0],[.011,.02,.004,.0085,0,0],[.0006,.0006,0,0,0,0],[.0015,.013,.004,.001,0,.034],[.0012,.006,.004,.0015,.024,0],[.012,.017,.002,.003,0,0]];
 function looks(tm,p){if(p.coach)return{hair:[0,5,0,1,3,0,5,0,1,0,5,0][tm.id%12],beard:[2,0,4,2,1,2,0,4,2,0,1,2][tm.id%12],band:false,star:false,tilak:tm.id%3===0};const s=tm.id*7+p.i+1,h=(s*2654435761>>>0)%997,st=!!p.star;return{hair:st?[1,5,4,2,1,5,4,1,2,5,4,1][tm.id%12]:[0,1,0,2,3,0,6,1,0,5][h%10],beard:st?[2,0,4,2,1,0,1,2,0,4,1,2][tm.id%12]:[0,1,3,2,1,4,0,1,3,1,2][(h>>3)%11],band:st||h%7===2,star:st,tilak:h%5===1}}

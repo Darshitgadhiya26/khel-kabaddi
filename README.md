@@ -1,13 +1,14 @@
-# Dum Kabaddi
+# Khel Kabaddi
 
 A 3D kabaddi game that runs in the browser, on phones and computers.
 
 **Play it:** https://darshitgadhiya26.github.io/dum-kabaddi/
 
-- Seven-a-side matches with raids, tackles, star moves, substitutions and timeouts
-- 12 clubs with 12 players each, rated on skill, speed, agility and strength
-- Season, knockout cup, Endless raid, training, daily missions and a star market
-- Four difficulty levels, four camera angles, English and Hindi commentary
+- Seven-a-side matches with a toss, combos, star moves, video reviews, referee cards and a five-raid tie-breaker
+- 12 clubs with 12 players each, a captain, substitutions and timeouts. You can also create your own club
+- Season with a player auction, play-ins, playoffs and awards. Knockout cup, Endless raid and daily missions
+- Two players on one device, challenge links and share cards
+- 12 city stadiums, four difficulty levels, four camera angles, English and Hindi commentary
 
 ## Run it on your computer
 
@@ -25,11 +26,12 @@ Opening `index.html` directly from the disk will not play the commentary and mus
 |---|---|
 | `index.html` | Page, menus and styles |
 | `main.js` | Match flow, camera, controls, scoreboard and menus |
+| `extra.js` | Toss, reviews, cards, two players, auction, challenge links, share cards and club maker |
 | `engine.js` | Match rules, rival players and difficulty |
 | `physics.js`, `figure.js`, `motion.js` | Body physics, player models and animation |
-| `arena.js` | Stadium, crowd, screens and fireworks |
-| `teams.js`, `career.js` | Clubs and players, season, coins and rewards |
-| `audio.js`, `lines.js`, `voice/` | Sound, commentary and music |
+| `arena.js` | Stadiums, crowd, screens and fireworks |
+| `teams.js`, `career.js`, `crest.js` | Clubs and players, season, coins, rewards and logos |
+| `talk.js`, `audio.js`, `lines.js`, `voice.js`, `voice/` | Commentary, sound and music |
 | `sdk.js` | CrazyGames bridge. It stays off on this site |
 | `lib/three.min.js` | three.js r147 |
 

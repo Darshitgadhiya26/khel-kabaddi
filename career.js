@@ -16,7 +16,7 @@ const PAY=[60,90,150],FULL=150,GIFT=[50,75,100,125,150,200,400];
 const TITLE=['Village trainer','Street captain','Town coach','District coach','Zone coach','State coach','State champion','National coach','National champion','Asian coach','World coach','Kabaddi legend'],LNEED=n=>100+(n-1)*60;
 /* mats to play on, each opened at a manager level */
 const MATS=[['Classic teal',1],['Night blue',2],['Clay court',4],['Royal purple',6],['Golden final',9]];
-const TRO=[['win','First win','Win a match',50],['super','Super raider','Score 3 or more in one raid',50],['allout','Clean sweep','Wipe out the other team',75],['high5','Rock solid','5 tackle points by one player in a match',100],['super10','Perfect ten','10 raid points by one player in a match',100],['hard','Hard to beat','Win a match on Hard',200],['extreme','Fearless','Win a match on Extreme hard',400],['cup','Cup winner','Win the Dum Cup',200],['season','Champions','Win a season',400],['wave10','Last man running','Reach wave 10 in Endless raid',150],['sign','Big signing','Sign a star player',100],['streak7','Every day','Keep a 7 day streak',300]];
+const TRO=[['win','First win','Win a match',50],['super','Super raider','Score 3 or more in one raid',50],['allout','Clean sweep','Wipe out the other team',75],['high5','Rock solid','5 tackle points by one player in a match',100],['super10','Perfect ten','10 raid points by one player in a match',100],['hard','Hard to beat','Win a match on Hard',200],['extreme','Fearless','Win a match on Extreme hard',400],['cup','Cup winner','Win the Khel Cup',200],['season','Champions','Win a season',400],['wave10','Last man running','Reach wave 10 in Endless raid',150],['sign','Big signing','Sign a star player',100],['streak7','Every day','Keep a 7 day streak',300],['topr','Golden sleeves','Finish a season with the best raider',300],['topt','Blue wall','Finish a season with the best defender',300]];
 const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const num=d=>Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5),back=(d,n)=>{const y=new Date(d);y.setDate(y.getDate()-n);return key(y)};
 const K=window.CAREER={d:fresh(),now:()=>new Date(),COST,NEED,NM,TRO,MATS,GIFT,PAY,FULL,lvl:1,MUL:[1,1.25,1.6,2.1],
@@ -36,18 +36,21 @@ const K=window.CAREER={d:fresh(),now:()=>new Date(),COST,NEED,NM,TRO,MATS,GIFT,P
  pick(id){const d=K.d;if(d.team===id)return;if(d.team!=null&&d.season)d.seas[d.team]=d.season;d.team=id;d.season=d.seas[id]||null;delete d.seas[id];K.save()},
  seasonOf(id){return K.d.team===id?K.d.season:K.d.seas[id]||null},
  /* the growth record of whoever wears shirt i: a signed star brings his own */
- rec(id,i){const c=K.d.clubs[id];if(!c)return null;const s=c.sign[i];return s!=null&&K.d.sg[s]?K.d.sg[s]:c.g[i]},
+ rec(id,i){const c=K.d.clubs[id];if(!c)return null;const s=c.sign[i];return s!=null&&K.d.sg[s]?K.d.sg[s]:c.con&&c.con[i]?c.con[i].g:c.g[i]},
  lev(id,i){const r=K.rec(id,i);return r?r.l.reduce((a,b)=>a+b,0):0},
  raw(p,k){return k?p[KEY[k]]:KE.craft(p)},
  /* a club's twelve players with signings and growth added */
  squad(T){const c=K.d.clubs[T.id];if(!c)return T;const up=(v,l)=>Math.min(Math.max(v,KE.TOP),v+l*STEP),used=new Set(T.squad.filter((p,i)=>c.sign[i]==null).map(p=>p.num));
-  return{...T,squad:T.squad.map((q,i)=>{let p=q;const s=c.sign[i];if(s!=null&&MARKET[s]&&K.d.stars.includes(s)){const m=MARKET[s];let n=m.num;while(used.has(n))n=(n+1)%100;used.add(n);p={...m,i,num:n,sid:s}}const l=(K.rec(T.id,i)||c.g[i]).l;return{...p,skl:up(p.skl,l[0]),dfn:up(p.dfn,l[0]),spd:up(p.spd,l[1]),agi:up(p.agi,l[2]),pow:up(p.pow,l[3])}})}},
+  return{...T,squad:T.squad.map((q,i)=>{let p=q;const s=c.sign[i];if(s!=null&&MARKET[s]&&K.d.stars.includes(s)){const m=MARKET[s];let n=m.num;while(used.has(n))n=(n+1)%100;used.add(n);p={...m,i,num:n,sid:s}}else if(c.con&&c.con[i]){const m=c.con[i].p;let n=m.num;while(T.squad.some((o,j)=>j!==i&&o.num===n)||used.has(n)&&n!==q.num)n=(n+1)%100;used.add(n);p={...m,i,num:n,con:true}}const l=(K.rec(T.id,i)||c.g[i]).l;return{...p,skl:up(p.skl,l[0]),dfn:up(p.dfn,l[0]),spd:up(p.spd,l[1]),agi:up(p.agi,l[2]),pow:up(p.pow,l[3])}})}},
  xi(id){const c=K.d.clubs[id];return c?c.xi:XI},
+ /* the captain: whoever you choose, else the club's star */
+ cap(T){const c=K.d.clubs[T.id];return c&&c.cap!=null&&c.cap<NP?c.cap:T.star?T.star.i:0},
+ setCap(id,i){K.club(id).cap=i;K.save()},
  swap(id,a,b){const x=K.club(id).xi,i=x.indexOf(a),j=x.indexOf(b);if(i<0===j<0){if(i>=0){x[i]=b;x[j]=a}}else if(i>=0)x[i]=b;else x[j]=a;K.save()},
  /* the strongest seven: two raiders at least, then whoever is best at his job */
  best(T){const S=K.squad(T).squad,v=p=>Math.max(KE.raidR(p)*(p.role==='raider'||p.role==='allround'?1:.9),KE.defR(p)*(p.role==='raider'?.9:1)),so=[...S].sort((a,b)=>v(b)-v(a)),ra=S.filter(p=>p.role==='raider').sort((a,b)=>KE.raidR(b)-KE.raidR(a)).slice(0,2),out=[...ra];for(const p of so)if(out.length<7&&!out.includes(p))out.push(p);K.club(T.id).xi=out.map(p=>p.i).sort((a,b)=>a-b);K.save()},
  field(T,xi=XI){return{...T,squad:xi.map(i=>T.squad[i]),bench:ALL.filter(i=>!xi.includes(i)).map(i=>T.squad[i])}},
- mine(T){return K.field(K.squad(T),K.xi(T.id))},
+ mine(T){return{...K.field(K.squad(T),K.xi(T.id)),cap:K.cap(T),...K.sleeves(T.id)}},
  /* ---- stars you can sign ---- */
  owns(s){return K.d.stars.includes(s)},
  sign(s,T,i){const c=K.club(T.id),own=K.owns(s);if(!own&&!K.pay(MARKET[s].cost))return false;if(!own){K.d.stars.push(s);K.d.sg[s]=rec()}for(const k in c.sign)if(c.sign[k]===s)delete c.sign[k];c.sign[i]=s;K.save();return true},
@@ -66,38 +69,81 @@ const K=window.CAREER={d:fresh(),now:()=>new Date(),COST,NEED,NM,TRO,MATS,GIFT,P
   K.save();return{up:out,spent,wait}},
  /* how much a club has trained: its three best raiders and its whole defence, each against his own first ratings.
     Signing a star does not count, so rivals never get better because of a signing */
- form(id){const T=TEAMS.find(t=>t.id===id),c=K.d.clubs[id];if(!T||!c)return 0;const G=c.xi.map(i=>K.squad(T).squad[i]).map(p=>{const b=p.sid!=null?MARKET[p.sid]:T.squad[p.i];return[KE.raidR(p),KE.raidR(p)-KE.raidR(b),KE.defR(p)-KE.defR(b)]}),r=[...G].sort((x,y)=>y[0]-x[0]);return Math.max(0,(r[0][1]*.5+r[1][1]*.3+r[2][1]*.2)*.65+G.reduce((q,x)=>q+x[2],0)/7*.35)},
+ form(id){const T=TEAMS.find(t=>t.id===id),c=K.d.clubs[id];if(!T||!c)return 0;const G=c.xi.map(i=>K.squad(T).squad[i]).map(p=>{const b=p.sid!=null?MARKET[p.sid]:p.con?c.con[p.i].p:T.squad[p.i];return[KE.raidR(p),KE.raidR(p)-KE.raidR(b),KE.defR(p)-KE.defR(b)]}),r=[...G].sort((x,y)=>y[0]-x[0]);return Math.max(0,(r[0][1]*.5+r[1][1]*.3+r[2][1]*.2)*.65+G.reduce((q,x)=>q+x[2],0)/7*.35)},
  /* rivals train too: the harder the level, the closer they keep up with you. From season three they also improve every season */
- rival(T,me,lvl=1){const s=K.d.season,g=cl(K.form(me)*[0,.6,1,1.2][lvl]+(s&&K.d.team===me?cl((s.n-2)*.02,0,.1):0),0,.27),up=v=>Math.max(v,Math.min(KE.TOP,v+g));
+ rival(T,me,lvl=1){const s=K.d.season,g=cl(K.form(me)*[0,.6,1,1.2][lvl]+(s&&K.d.team===me?cl((s.n-2)*.02,0,.1)+(s.up&&s.up[T.id]||0):0),0,.3),up=v=>Math.max(v,Math.min(KE.TOP,v+g));
   const S=T.squad.map(p=>g?{...p,skl:up(p.skl),dfn:up(p.dfn),pow:up(p.pow),spd:up(p.spd),agi:up(p.agi)}:p);
   // on the two hardest levels a rival brings a guest star of his own when you field a signed one
   const c=K.d.clubs[me],my=c?c.xi.map(i=>c.sign[i]).filter(x=>x!=null&&K.owns(x)):[],n=Math.min(my.length,[0,0,1,2][lvl]||0);
   if(n){const top=Math.max(...my.map(x=>MARKET[x].cost)),L=MARKET.filter(m=>!K.owns(m.id)).sort((x,y)=>Math.abs(x.cost-top)-Math.abs(y.cost-top)).slice(0,n+1);if(T.id%2)L.reverse();
    L.slice(0,n).forEach(m=>{const o=S.slice(0,7).filter(p=>!p.star).sort((x,y)=>(x.role===m.role?0:1)-(y.role===m.role?0:1)||KE.raidR(x)+KE.defR(x)-KE.raidR(y)-KE.defR(y))[0];if(!o)return;let q=m.num;while(S.some(p=>p!==o&&p.num===q))q=(q+1)%100;S[o.i]={...m,i:o.i,num:q,guest:true}})}
-  return K.field({...T,squad:S})},
+  return{...K.field({...T,squad:S}),cap:T.star?T.star.i:0,...K.sleeves(T.id)}},
  /* ---- season ---- */
- start(team){K.pick(team);const ids=TEAMS.map(t=>t.id).filter(i=>i!==team).sort(()=>R()-.5),L=[team,...ids],n=L.length,fix=[];
+ start(team,long){K.pick(team);{const c=K.club(team);c.con={}}const ids=TEAMS.map(t=>t.id).filter(i=>i!==team).sort(()=>R()-.5),L=[team,...ids],n=L.length,fix=[];
   for(let r=0;r<n-1;r++){const a=[];for(let i=0;i<n/2;i++)a.push([L[i],L[n-1-i]]);fix.push(a);L.splice(1,0,L.pop())}
-  const cb=K.club(team);cb.no=(cb.no||0)+1;K.d.season={n:cb.no,round:0,fix,tab:TEAMS.map(()=>[0,0,0,0,0,0]),res:[],form:[],po:null,over:null};K.save();return K.d.season},
- str(id){const t=TEAMS[id],s=K.d.season;return t.raid*.4+t.def*.35+t.pace*.25+(id===K.d.team?0:cl((s.n-2)*.02,0,.1))},
+  if(long)for(let r=0;r<7;r++)fix.push(fix[r].map(([a,b])=>[b,a]));
+  const cb=K.club(team);cb.no=(cb.no||0)+1;K.d.season={n:cb.no,round:0,fix,tab:TEAMS.map(()=>[0,0,0,0,0,0]),res:[],form:[],po:null,over:null,v:2,pl:{r:{},t:{}},up:{},auc:null};K.save();return K.d.season},
+ str(id){const t=TEAMS[id],s=K.d.season;return t.raid*.4+t.def*.35+t.pace*.25+(id===K.d.team?0:cl((s.n-2)*.02,0,.1)+(s.up&&s.up[id]||0))},
  sim(a,b,ko){const d=(K.str(a)-K.str(b))*42,g=()=>(R()+R()+R()-1.5)*11;let x=Math.max(9,Math.round(31+d/2+g())),y=Math.max(9,Math.round(31-d/2+g()));if(ko&&x===y)R()<.5?x++:y++;return[x,y]},
  /* win 5, tie 3, and 1 for losing by 7 or fewer. columns: won, tied, lost, for, against, points */
- put(a,b,s){const t=K.d.season.tab,D=s[0]-s[1],add=(id,f,g)=>{const r=t[id],d=f-g;r[d>0?0:d?2:1]++;r[3]+=f;r[4]+=g;r[5]+=d>0?5:d===0?3:d>=-7?1:0};add(a,s[0],s[1]);add(b,s[1],s[0])},
+ put(a,b,s){const t=K.d.season.tab,D=s[0]-s[1],add=(id,f,g)=>{const r=t[id],d=f-g;r[d>0?0:d?2:1]++;r[3]+=f;r[4]+=g;r[5]+=K.d.season.v===2?(d>0?2:0):d>0?5:d===0?3:d>=-7?1:0};add(a,s[0],s[1]);add(b,s[1],s[0])},
  table(){const t=K.d.season.tab;return t.map((r,id)=>({id,p:r[0]+r[1]+r[2],w:r[0],t:r[1],l:r[2],d:r[3]-r[4],pts:r[5],f:r[3]})).sort((a,b)=>b.pts-a.pts||b.d-a.d||b.f-a.f||a.id-b.id)},
  place(id=K.d.team){return K.table().findIndex(r=>r.id===id)+1},
  /* the next match to play, or null when the season is over */
  next(){const s=K.d.season;if(!s||s.over)return null;const me=K.d.team;
+  if(s.po&&s.v===2){const t=K.tie();return t?{opp:t.m[0]===me?t.m[1]:t.m[0],title:t.n,level:K.lvl,ko:true}:null}
   if(s.po){const m=s.po.stage==='final'?s.po.final:s.po.sf.find(x=>x.includes(me));return{opp:m[0]===me?m[1]:m[0],title:s.po.stage==='final'?'Season final':'Semi-final',level:K.lvl,ko:true}}
-  const m=s.fix[s.round].find(x=>x.includes(me));return{opp:m[0]===me?m[1]:m[0],title:`Round ${s.round+1} of ${NR}`,level:K.lvl,ko:false}},
+  const m=s.fix[s.round].find(x=>x.includes(me));return{opp:m[0]===me?m[1]:m[0],title:`Round ${s.round+1} of ${s.fix.length}`,level:K.lvl,ko:false}},
  /* put in the player's result, play out the rest of the round, and pay out */
- record(sc){
-  const s=K.d.season,x=K.next(),me=K.d.team,w=Math.sign(sc[0]-sc[1]),out={coins:Math.round(((w>0?120:w?40:70)+sc[0]*2)*K.MUL[K.lvl]),w,news:[]};
+ record(sc,won,men){
+  const s=K.d.season,x=K.next(),me=K.d.team,w=won||Math.sign(sc[0]-sc[1]),out={coins:Math.round(((w>0?120:w?40:70)+sc[0]*2)*K.MUL[K.lvl]),w,news:[]};
+  if(s.v===2)return K.record2(sc,w,x,out,men);
   if(!s.po){const res=s.fix[s.round].map(([a,b])=>{const q=a===me?[...sc]:b===me?[sc[1],sc[0]]:K.sim(a,b);K.put(a,b,q);return[a,b,...q]});s.res=res;s.form.push(w>0?'W':w?'L':'T');s.round++;
    if(s.round>=NR){const t=K.table().slice(0,4).map(r=>r.id);s.po={stage:'sf',sf:[[t[0],t[3]],[t[1],t[2]]],final:null};s.seed=t;if(!t.includes(me)){out.coins+=K.close(null).coins}}}
   else if(s.po.stage==='sf'){const o=s.po.sf.find(m=>!m.includes(me)),q=K.sim(o[0],o[1],true),ow=q[0]>q[1]?o[0]:o[1];s.res=[[me,x.opp,...sc],[...o,...q]];s.form.push(w>0?'W':'L');
    if(w>0){s.po.stage='final';s.po.final=[me,ow]}else out.coins+=K.close([x.opp,ow]).coins}
   else{s.res=[[me,x.opp,...sc]];s.form.push(w>0?'W':'L');out.coins+=K.close(null,w>0?me:x.opp).coins}
   out.over=s.over;K.earn(out.coins);return out},
+ /* the title race of the longer season: the top eight go on. Clubs placed 5 to 8 start in the play-ins, 3 and 4 get a second
+    chance, and the top two need one win for the final. s = place in the table, W and L = winner and loser of an earlier tie */
+ PO:[['pi1','Play-in 1','s5','s8'],['pi2','Play-in 2','s6','s7'],['mq','Mini-qualifier','s3','s4'],['e1','Eliminator 1','Wpi1','Wpi2'],['q1','Qualifier 1','s1','s2'],['e2','Eliminator 2','Lmq','We1'],['e3','Eliminator 3','Wmq','We2'],['q2','Qualifier 2','Lq1','We3'],['f','Season final','Wq1','Wq2']],
+ who(k){const s=K.d.season;if(k[0]==='s')return s.seed[+k[1]-1];const r=s.po.r[k.slice(1)];return r?(r[2]>r[3]===(k[0]==='W')?r[0]:r[1]):null},
+ /* play the ties of the others up to the next one with the player in it */
+ tie(){const s=K.d.season,me=K.d.team;for(const[k,n,a,b]of K.PO){if(s.po.r[k])continue;const m=[K.who(a),K.who(b)];if(m[0]==null||m[1]==null)return null;if(m.includes(me)&&!s.po.out)return{k,n,m};s.po.r[k]=[...m,...K.sim(...m,true)];K.share(m[0],s.po.r[k][2]);K.share(m[1],s.po.r[k][3])}return null},
+ /* share a simulated club's points among its players, for the season awards */
+ share(id,pts){const s=K.d.season;if(!s.pl||id===K.d.team)return;const S=TEAMS[id].squad.slice(0,7),add=(o,i,v)=>{const k=id+':'+i;s.pl[o][k]=(s.pl[o][k]||0)+v},pull=(o,n,f)=>{const w=S.map(p=>Math.pow(f(p),7)),t=w.reduce((a,b)=>a+b,0);while(n-->0){let q=R()*t,i=0;while(i<6&&(q-=w[i])>0)i++;add(o,i,1)}};
+  pull('r',Math.round(pts*(.56+R()*.08)),p=>KE.raidR(p)*(p.role==='raider'?1.2:1));pull('t',Math.round(pts*(.24+R()*.06)),p=>KE.defR(p)*(p.role==='raider'?.85:1))},
+ count(men){const s=K.d.season;if(!s.pl||!men)return;for(const p of men){const k=p.t+':'+p.sq;if(p.r)s.pl.r[k]=(s.pl.r[k]||0)+p.r;if(p.k)s.pl.t[k]=(s.pl.t[k]||0)+p.k}},
+ /* the best raiders or tacklers of the season so far: o = 'r' or 't' */
+ leaders(o,n=5){const s=K.d.season;if(!s||!s.pl)return[];return Object.entries(s.pl[o]).map(([k,v])=>{const[t,i]=k.split(':').map(Number),T=TEAMS[t],p=(t===K.d.team?K.squad(T):T).squad[i];return{t,i,v,name:p?p.name:'',num:p?p.num:0}}).filter(x=>x.name).sort((a,b)=>b.v-a.v||a.t-b.t).slice(0,n)},
+ /* the leading raider and tackler wear a coloured sleeve */
+ sleeves(id){const s=K.d.season;if(!s||!s.pl||s.round<1||s.over)return{};const r=K.leaders('r',1)[0],t=K.leaders('t',1)[0];return{slvR:r&&r.t===id?r.i:-1,slvT:t&&t.t===id?t.i:-1}},
+ record2(sc,w,x,out,men){const s=K.d.season,me=K.d.team;K.count(men);s.form.push(w>0?'W':'L');
+  // a match settled in the tie-breaker still counts as a win by one
+  const q=[...sc];if(q[0]===q[1])w>0?q[0]++:q[1]++;
+  if(!s.po){s.res=s.fix[s.round].map(([a,b])=>{const z=a===me?[...q]:b===me?[q[1],q[0]]:K.sim(a,b,true);K.put(a,b,z);if(a!==me&&b!==me){K.share(a,z[0]);K.share(b,z[1])}return[a,b,...z]});s.round++;
+   if(s.round>=s.fix.length){s.seed=K.table().slice(0,8).map(r=>r.id);s.po={r:{},out:!s.seed.includes(me)};if(s.po.out)out.coins+=K.close2().coins}}
+  else{const t=K.tie();s.po.r[t.k]=t.m[0]===me?[...t.m,...q]:[...t.m,q[1],q[0]];s.res=[[me,x.opp,...q]];s.po.last=t.k;
+   const alive=w>0?t.k!=='f':t.k==='mq'||t.k==='q1';if(!alive){s.po.out=true;out.coins+=K.close2().coins}else K.tie()}
+  out.over=s.over;K.earn(out.coins);return out},
+ close2(){const s=K.d.season,me=K.d.team,pl=K.place(me);s.po.out=true;K.tie();const f=s.po.r.f,champ=f[2]>f[3]?f[0]:f[1],inF=f[0]===me||f[1]===me,l=s.po.last;
+  const reached=champ===me?'champion':inF?'final':l==='q2'||l==='e3'?'semi':s.seed.includes(me)?'playoff':'league',coins={champion:1000,final:600,semi:400,playoff:280,league:150+(12-pl)*15}[reached];
+  s.over={champ,reached,place:pl,coins,at:l,aw:[]};const win=(o,n)=>{const L=K.leaders(o,1)[0];if(L){const mine=L.t===me;s.over.aw.push({o,n,name:L.name,t:L.t,v:L.v,mine});if(mine)s.over.coins+=250}};win('r','Best raider');win('t','Best defender');
+  if(champ===me)K.d.titles++;return s.over},
+ /* ---- the player auction, before the first match of a season. Every club has the same 1,000 points to spend ---- */
+ auction(){const s=K.d.season;if(!s||s.v!==2||s.round>0||s.po)return null;if(s.auc)return s.auc;
+  const A=[['Ajay','Vikram','Rohan','Sahil','Kiran','Manoj','Deepak','Naveen','Tejas','Harsh','Yash','Ramesh','Gagan','Suresh','Nitin','Amol','Parth','Jatin','Lokesh','Sachin'],['Rao','Joshi','Pal','Nagar','Saroha','Kharb','Lal','Tyagi','Rawal','Barman','Gaikwad','Oraon','Kasana','Ghosh','Mor','Bhosale','Lohar','Nandal','Gopal','Dalal']],used=new Set(),nm=()=>{let n;do n=A[0][R()*20|0]+' '+A[1][R()*20|0];while(used.has(n)||[...used].some(u=>u.split(' ')[1]===n.split(' ')[1]));used.add(n);return n};
+  const RO=['raider','corner','raider','cover','allround','corner','raider','cover'],g=v=>cl(v,.4,1.12),lots=RO.map((role,i)=>{const q=.75+R()*.15+(i===2||i===5?.06:0),n=()=>(R()-.5)*.12,rd=role==='raider',al=role==='allround';const p={name:nm(),num:20+i*9+(R()*8|0),role,star:null,sn:'',skl:g(q+(rd?.1:al?.02:-.18)+n()),dfn:g(q+(rd?-.17:al?.02:.09)+n()),spd:g(q+(rd?.05:-.03)+n()),agi:g(q+(rd?.06:0)+n()),pow:g(q+(rd?-.05:.05)+n())};
+   const ov=KE.four(p).map(KE.show).reduce((a,b)=>a+b,0)/4;return{p,ov:Math.round(ov),base:Math.max(40,Math.round((ov-66)*.6)*10+30),val:Math.max(80,Math.round((ov-62)*(ov-58)*.95))}});
+  const riv=TEAMS.map(t=>t.id).filter(i=>i!==K.d.team).sort(()=>R()-.5).slice(0,4);
+  s.auc={purse:1000,lots,at:0,riv:riv.map(id=>({id,purse:1000})),won:[],log:[],done:false};K.save();return s.auc},
+ /* what each rival would pay for this lot */
+ limits(){const a=K.d.season.auc,l=a.lots[a.at];return a.riv.map(r=>Math.min(r.purse,Math.round(l.val*(.62+R()*.62)/10)*10))},
+ /* the hammer falls. by = a rival's place in the list, -1 for the player, null for unsold */
+ sold(by,price){const s=K.d.season,a=s.auc,l=a.lots[a.at],me=K.d.team;let out=null;if(by===-1){a.purse-=price;a.won.push(a.at);out=K.contract(TEAMS[me],l.p)}else if(by!=null){const r=a.riv[by];r.purse-=price;s.up[r.id]=Math.min(.06,(s.up[r.id]||0)+cl((l.ov-76)*.0022,.008,.03))}
+  a.log.push({name:l.p.name,ov:l.ov,t:by===-1?me:by==null?-1:a.riv[by].id,price});a.at++;if(a.at>=a.lots.length)a.done=true;K.save();return out},
+ /* a bought player takes the shirt of the weakest man in his job for this season */
+ contract(T,p){const c=K.club(T.id);c.con=c.con||{};const S=K.squad(T).squad,v=q=>Math.max(KE.raidR(q),KE.defR(q)),F=S.filter(q=>q.sid==null&&!q.con&&!q.star),L=F.filter(q=>q.role===p.role),o=(L.length?L:F).sort((a,b)=>v(a)-v(b))[0];if(!o)return null;c.con[o.i]={p:{...p},g:rec()};K.save();return o},
  /* finish the season: play whatever is left without the player, then hand out prizes */
  close(fin,champ){const s=K.d.season,me=K.d.team,pl=K.place(me);
   if(champ==null){if(!fin){const w=s.po.sf.map(([a,b])=>{const q=K.sim(a,b,true);return q[0]>q[1]?a:b});fin=w}const q=K.sim(fin[0],fin[1],true);champ=q[0]>q[1]?fin[0]:fin[1]}
