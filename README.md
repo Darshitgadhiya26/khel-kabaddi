@@ -2,7 +2,7 @@
 
 A 3D kabaddi game that runs in the browser, on phones and computers.
 
-**Play it:** https://darshitgadhiya26.github.io/dum-kabaddi/
+**Play it:** https://darshitgadhiya26.github.io/khel-kabaddi/
 
 - Seven-a-side matches with a toss, combos, star moves, video reviews, referee cards and a five-raid tie-breaker
 - 12 clubs with 12 players each, a captain, substitutions and timeouts. You can also create your own club

@@ -2,7 +2,7 @@
    challenge links, share cards, weekly best, club maker and the button layout. main.js hands over its tools as K */
 window.EXTRA=K=>{
 const{$,$$,esc,cl,num,tst,ink,G,CR,store,cfg,pickd,toast,go,show,seg,segs,top,topC,startMatch,buzz,COIN,STAR_I,num4,RT,DT,RL,AT,plain,touchy,still,startReplay,buf,kind}=K,R=Math.random,hyp=Math.hypot;
-const P={asking:false},HOME='https://darshitgadhiya26.github.io/dum-kabaddi/';let m=null,panel='',pT=0,tm=[];
+const P={asking:false},HOME='https://darshitgadhiya26.github.io/khel-kabaddi/';let m=null,panel='',pT=0,tm=[];
 const later=(s,f)=>{const M=G.m,t=setTimeout(()=>{if(G.m===M&&G.mode==='play')G.paused?later(.4,f):f()},s*1000);tm.push(t);return t};
 /* one panel at the foot of the screen for questions during a match */
 const ask=(h,css='')=>{const e=$('#xt');panel=h;e.style.cssText=css;e.innerHTML=h;e.classList.toggle('hide',!h);$('#hud').classList.toggle('ask',!!h)};
