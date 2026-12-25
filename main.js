@@ -179,13 +179,13 @@ const buf=[];
 function record(){const l=buf[buf.length-1];if(l&&G.time-l.t<.03)return;buf.push({t:G.time,f:figs.map(f=>{const a=f.save();a[74]=f.vis?1:0;return a})});while(buf.length&&G.time-buf[0].t>8)buf.shift()}
 /* replays play on the stadium screen: first the broadcast camera, then a closer look at the finish from another place */
 function startReplay(){if(G.rvw)return startReview();const t1=G.endT+.55,t0=Math.max(buf[0].t,G.endT-2.5);if(t1-t0<.8){G.m.wait=false;return}const V=['low','top','end','rail'];let v;do v=V[Math.floor(R()*4)];while(v===G.repV);G.repV=v;
- G.repN=(G.repN||0)+1;G.rep={t:t0,t1,i:0,v:'cast',side:R()<.5?-1:1,sp:.72,next:{t:Math.max(t0,G.endT-1.15),v,sp:.4},age:0};G.vt=9;TALK.replay();repOn('Replay','')}
+ G.repN=(G.repN||0)+1;G.rep={t:t0,t0,t1,i:0,v:'cast',side:R()<.5?-1:1,sp:.72,full:1,next:{t:Math.max(t0,G.endT-1.15),v,sp:.4,full:1},age:0};G.vt=9;TALK.replay();repOn('Replay','');$('#rep').className='cl'}
 function repOn(t,q){G.cut=true;$('#rep').className='';$('#rep b').textContent=t;$('#rep em').innerHTML=q;$('#hud').classList.add('hide');$('#ctl').classList.add('hide');$('#tags').classList.add('hide');$('#toast').classList.remove('on')}
 /* a video review: once on the big screen, then full screen and very slow with a ring on the spot, then the answer */
 function startReview(){const v=G.rvw,L=buf[buf.length-1].t,at=cl(v.at,buf[0].t+.25,L-.1),t0=Math.max(buf[0].t,at-1.3);
  G.repN=(G.repN||0)+1;G.rep={t:t0,t1:Math.min(L,at+.75),i:0,v:'cast',full:1,side:R()<.5?-1:1,sp:.8,age:0,rv:v,hold:2,next:{t:Math.max(buf[0].t,at-.5),t1:Math.min(L,at+.12),v:'spot',sp:.2,full:1}};G.vt=9;repOn('Video review',v.q)}
 function endReplay(){if(!G.rep)return;G.rep=null;G.cut=true;$('#rep').classList.add('hide');$('#tags').classList.remove('hide');if(G.mode==='play'){$('#hud').classList.remove('hide');$('#ctl').classList.remove('hide')}if(G.rvw){const f=G.rvw;G.rvw=null;f();return}const m=G.m;P2.rpSeen();m.wait=false;m.pt=m.phase==='post'&&m.last.may&&m.snap&&m.rv[0]>0?1.4:99}
-function repStep(rt){const p=G.rep;p.age+=rt;p.t+=rt*p.sp;while(p.i<buf.length-2&&buf[p.i+1].t<p.t)p.i++;if(p.t<p.t1&&p.i<buf.length-2)return;if(p.next){const n=p.next;p.t=n.t;p.v=n.v;p.sp=n.sp;if(n.t1)p.t1=n.t1;p.full=!!n.full;p.i=0;p.z=null;p.next=null;p.cp=null;p.la=null}else if(p.hold>0){if(!p.said){p.said=1;$('#rep').className=p.rv.yes?'yes':'no';$('#rep em').innerHTML=p.rv.a;SND.fx(p.rv.yes?'ready':'thud');SND.fx('dhol',4)}p.hold-=rt}else endReplay()}
+function repStep(rt){const p=G.rep;p.age+=rt;p.t+=rt*p.sp;while(p.i<buf.length-2&&buf[p.i+1].t<p.t)p.i++;if(p.t<p.t1&&p.i<buf.length-2)return;if(p.next){const n=p.next;p.t=p.t0=n.t;p.v=n.v;p.sp=n.sp;if(!p.rv){const e=$('#rep');e.className='';void e.offsetWidth;e.className='cl'}if(n.t1)p.t1=n.t1;p.full=!!n.full;p.i=0;p.z=null;p.next=null;p.cp=null;p.la=null}else if(p.hold>0){if(!p.said){p.said=1;$('#rep').className=p.rv.yes?'yes':'no';$('#rep em').innerHTML=p.rv.a;SND.fx(p.rv.yes?'ready':'thud');SND.fx('dhol',4)}p.hold-=rt}else endReplay()}
 /* the close look. Seen from whichever side has fewer bodies in the way */
 let spotM=null;
 function spotCam(c){const p=G.rep,v=p.rv,a=buf[p.i],b=buf[Math.min(p.i+1,buf.length-1)],q=cl((p.t-a.t)/Math.max(.001,b.t-a.t),0,1);figs.forEach((f,i)=>f.load(a.f[i],b.f[i],q));
@@ -197,9 +197,30 @@ function spotCam(c){const p=G.rep,v=p.rv,a=buf[p.i],b=buf[Math.min(p.i+1,buf.len
  if(!spotM){spotM=new THREE.Mesh(new THREE.RingGeometry(.27,.31,48),new THREE.MeshBasicMaterial({color:'#fff6ea',transparent:true,depthTest:false,depthWrite:false,toneMapped:false,fog:false}));spotM.renderOrder=9;scene.add(spotM)}
  spotM.visible=true;spotM.position.set(x,y,z);if(d)spotM.quaternion.copy(c.quaternion);else spotM.rotation.set(-Math.PI/2,0,0);spotM.scale.setScalar(p.said?1.15:1.25+Math.sin(p.age*7)*.12);spotM.material.color.set(p.said?(v.yes?'#5dff9b':'#ff5a3c'):'#ffd23f')}
 /* draw one frame: the match, or the close look at a review */
-function draw(){const p=G.rep;if(!p||!p.full){ren.render(scene,cam);return}
+function draw(){const p=G.rep,SM=ren.shadowMap;SM.autoUpdate=false;if(!p||!p.full){
+  // above about 90 frames a second the shadows are redrawn every other frame: nobody can see it and it saves a third of the work
+  SM.needsUpdate=!(fast()&&(G.kS=!G.kS));ren.render(scene,cam);return}
+ SM.needsUpdate=true;if(!p.rv){if(buf[p.i])drawReplay(p);else ren.render(scene,cam);return}
  const S=figs.map(f=>f.save()),O=[...refs.map(r=>r.f),...cos.map(c=>c.f)].map(f=>[f,f.root.visible]),C={p:cam.position.clone(),q:cam.quaternion.clone(),f:cam.fov};spotCam(cam);O.forEach(([f])=>f.root.visible=f.root.visible&&hyp(f.root.position.x-cam.position.x,f.root.position.z-cam.position.z)>2.6);
  ren.render(scene,cam);if(spotM)spotM.visible=false;figs.forEach((f,i)=>f.load(S[i],S[i],0));O.forEach(([f,v])=>f.root.visible=v);cam.position.copy(C.p);cam.quaternion.copy(C.q);cam.fov=C.f;cam.updateProjectionMatrix()}
+/* a replay fills the screen: the men in the move, the mat and nothing else. No rings, tags, light beams or people standing in the way */
+function drawReplay(p){const m=G.m,S=figs.map(f=>f.save()),e=m.last,rf=figs[e.raider.id],key=new Set([rf,...e.tacklers.map(q=>figs[q.id]),...e.touches.map(q=>figs[q.id])]),C={p:cam.position.clone(),q:cam.quaternion.clone(),f:cam.fov},V=[],hide=o=>{if(o&&o.visible){V.push(o);o.visible=false}};
+ const a=buf[p.i],b=buf[Math.min(p.i+1,buf.length-1)],q=cl((p.t-a.t)/Math.max(.001,b.t-a.t),0,1);figs.forEach((f,i)=>f.load(a.f[i],b.f[i],q));
+ // the camera glides after the raider instead of copying every step he takes
+ const h=rf.bones[0].getWorldPosition(sV),k=p.fx?1-Math.exp(-Math.min(.05,p.age-p.fa)*6):1;p.fa=p.age;p.fx=p.fx||{x:h.x,z:h.z};p.fx.x+=(h.x-p.fx.x)*k;p.fx.z+=(h.z-p.fx.z)*k;
+ const F=p.fx,asp=W/H;let hw; // hw = metres of picture to show on each side of him
+ if(p.v==='cast'){cam.position.set(8.8,3.5,F.z*.72);cam.lookAt(F.x*.94,.72,F.z);hw=port?1.75:3.3}
+ else{tvCam(p.v,F,e);cam.position.copy(vcam.position);cam.lookAt(F.x,p.v==='top'?.3:.68,F.z);hw=port?1.35:2.5}
+ const D=hyp(cam.position.x-F.x,cam.position.y-.7,cam.position.z-F.z);cam.fov=cl(2*Math.atan(hw/D/asp)*180/Math.PI,18,62);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+ [ringS,ringR,ringB,reach,spotM,dust,edg,...(lob||[]),...arena.beams].forEach(hide);
+ const cx=cam.position.x,cz=cam.position.z,L=Math.max(.01,hyp(p.fx.x-cx,p.fx.z-cz)),ux=(p.fx.x-cx)/L,uz=(p.fx.z-cz)/L,k2=H*(G.pr||prMax)/(2*Math.tan(cam.fov*Math.PI/360))*1.8;let n=0;
+ const others=[...refs.map(r=>r.f),...cos.map(c=>c.f)];for(const L2 of subF)for(const o of L2)others.push(o.f);
+ for(const f of [...figs,...others]){if(!f.root.visible)continue;const o=f.root.position,u=(o.x-cx)*ux+(o.z-cz)*uz,w=Math.abs((o.x-cx)*uz-(o.z-cz)*ux);
+  if(!key.has(f)&&u>-1&&u<L-.5&&w<.6+u*.16){hide(f.root);continue}
+  if(figs.includes(f)){f.lod(k2/Math.max(.5,hyp(o.x-cx,cam.position.y-1,o.z-cz)),LODS);const g=f.bones[0].getWorldPosition(sV),d=G.blob?1.15:.8;sM.compose(sV.set(g.x,.013,g.z),sQ,sS.set(d,d,1));shade.setMatrixAt(n++,sM)}}
+ shade.count=n;shade.instanceMatrix.needsUpdate=true;ren.render(scene,cam);
+ figs.forEach((f,i)=>f.load(S[i],S[i],0));V.forEach(o=>o.visible=true);cam.position.copy(C.p);cam.quaternion.copy(C.q);cam.fov=C.f;cam.updateProjectionMatrix();
+ const u=cl((p.t-p.t0)/Math.max(.1,p.t1-p.t0),0,1);$('#rep').style.setProperty('--p',(p.next?u*.5:.5+u*.5).toFixed(3))}
 /* where the television camera stands. f = the raider's place in the picture */
 function tvCam(v,f,e){const c=vcam,p=G.rep,s=e&&e.team?-1:1,sd=p?p.side:1;let x,y,z,tx=f.x,ty=.6,tz=f.z,fov=24;
  if(v==='low'){const a=sd*1.05+(s<0?Math.PI:0);x=cl(f.x+Math.sin(a)*3.5,-5.9,6.6);z=f.z+Math.cos(a)*3.5;y=.85;ty=.72;fov=27}
@@ -358,7 +379,7 @@ let va=null,vt=0;function clear(p,pref,dt){if(va===null){va=pref;vt=0}vt-=dt;if(
 const cp={x:0,y:5,z:12,tx:0,ty:1,tz:0,f:50};
 function camera(dt){
  const m=G.m;let x,y,z,tx,ty,tz,f=port?62:46,k=4.5;const t=G.time;
- if(G.rep){const q=Math.min(1,G.rep.age/6);x=Math.sin(t*.25)*.9;y=1.7;z=port?3.4:2.8;tx=0;ty=port?6.4:6.7;tz=-17.3;f=port?78:40-q*5;k=6}
+ if(G.rep&&!G.rep.full){const q=Math.min(1,G.rep.age/6);x=Math.sin(t*.25)*.9;y=1.7;z=port?3.4:2.8;tx=0;ty=port?6.4:6.7;tz=-17.3;f=port?78:40-q*5;k=6}
  else if(m.phase==='timeout'&&G.mode==='play'){const s0=m.toT?-1:1;x=port?-4.7:-5.2;y=1.9;z=s0*3.1+(port?5.6:7.4);tx=port?-4.95:-1.5;ty=port?-.55:.9;tz=s0*3.1;f=port?56:46;k=5}
  else if(G.mode==='menu'||G.mode==='sheet'){const a=t*.055+.5,q=m.raider;if(port){x=Math.sin(a)*8.5;z=Math.cos(a)*10.5;y=3.4;tx=q.x*.5;ty=.4;tz=q.z*.6;f=58}else{x=Math.sin(a)*7.6;z=Math.cos(a)*8.6;y=2.6;const r=1.8;tx=q.x*.5-Math.cos(a)*r;tz=q.z*.6+Math.sin(a)*r;ty=.9}k=1.6}
  else if(G.mode==='sel'){const s=Math.sin(t*.35)*.3;x=s;z=port?4.9:4.4;y=1.45;tx=0;ty=port?.62:.68;tz=0;f=port?50:36;k=5}
@@ -437,12 +458,12 @@ function frame(rt){
    if(G.mode==='play')input(rt);if(G.train)coachStep(dt);
    if(G.mode!=='sel'){const n=Math.max(1,Math.ceil(dt/.0125));for(let i=0;i<n;i++)m.step(dt/n)}
    const live=m.phase==='raid'||m.phase==='struggle';if(G.cut||G.snap)G.fcut=3;else if(G.fcut>0)G.fcut--;
-   const court=[],wait2=(!hi||lite()||G.slowGpu)&&m.phase==='raid'&&G.mode==='play'&&!G.rep;m.P.forEach((p,i)=>{const f=figs[i];
+   const quick=fast()&&(G.thin||!hi||lite()),court=[],wait2=(!hi||lite()||G.slowGpu||quick)&&m.phase==='raid'&&G.mode==='play'&&!G.rep;G.kF=(G.kF||0)+1;m.P.forEach((p,i)=>{const f=figs[i];
     if(G.mode==='sel'){const s=i===0||i===7;f.root.visible=s;if(s)f.update({id:i,team:null,x:i?.78:-.78,z:0,vx:0,vz:0,yaw:i?-.42:.42,st:i?'fold':'talk',act:null},null,G.time,rt,G.snap);if(s){if(f.body)f.body.on=false;f.write()}return}
-    f.vis=f.root.visible=!(m.o.train&&!p.on)&&!p.hide;if(!f.root.visible)return;const near=G.rep?hyp(p.x-cp.x,p.z-cp.z)<4.2:G.mode==='play'&&m.phase!=='struggle'&&m.phase!=='timeout'&&m.phase!=='walk'&&p!==m.raider&&p!==m.sel&&hyp(f.root.position.x-cp.x,f.root.position.z-cp.z)<1.5;if(near)f.root.visible=false;
+    f.vis=f.root.visible=!(m.o.train&&!p.on)&&!p.hide;if(!f.root.visible)return;const near=G.rep&&G.rep.full?false:G.rep?hyp(p.x-cp.x,p.z-cp.z)<4.2:G.mode==='play'&&m.phase!=='struggle'&&m.phase!=='timeout'&&m.phase!=='walk'&&p!==m.raider&&p!==m.sel&&hyp(f.root.position.x-cp.x,f.root.position.z-cp.z)<1.5;if(near)f.root.visible=false;
     if(!p.on&&!lingers(p,m))return bench(p,f,dt);p.bn=null;p.away=false;f.minY=0;const jm=G.snap||p.jmp;p.jmp=false;
     // men waiting on their own half move little: on phones they are posed every other frame
-    if(wait2&&!jm&&p.team===m.turn&&p!==m.raider&&!(f.body&&f.body.on)&&(i+G.fN&1)){f.owe=(f.owe||0)+dt;f.skip=true}else{f.update(p,m,G.time,dt+(f.owe||0),jm);f.owe=0;f.skip=false}if(jm&&f.body)f.body.on=false,f.body.w=0;court.push({f,p});if(G.mode==='play'&&p!==m.raider&&p!==m.sel&&p.team===0&&!/post|struggle|walk|full|timeout/.test(m.phase)&&!near)f.root.visible=p.z<cp.z-1.9||hyp(p.x-cp.x,p.z-cp.z)>3.4;
+    if(wait2&&!jm&&p!==m.raider&&!(f.body&&f.body.on)&&(p.team===m.turn?(quick?(i+G.kF)&3:(i+G.kF)&1):quick&&p!==m.sel&&!p.act&&(i+G.kF)&1)){f.owe=(f.owe||0)+dt;f.skip=true}else{f.update(p,m,G.time,dt+(f.owe||0),jm);f.owe=0;f.skip=false}if(jm&&f.body)f.body.on=false,f.body.w=0;court.push({f,p});if(G.mode==='play'&&p!==m.raider&&p!==m.sel&&p.team===0&&!/post|struggle|walk|full|timeout/.test(m.phase)&&!near)f.root.visible=p.z<cp.z-1.9||hyp(p.x-cp.x,p.z-cp.z)>3.4;
     const gl=live&&p.touched&&p.team!==m.turn?.5+.3*Math.sin(G.time*10):0;const sg=G.starT&&G.starT.p===p||p.drive>0?.34+.16*Math.sin(G.time*22):0;if(sg)f.glow(sg,sg*.6,sg*.1);else f.glow(gl,gl*.25,gl*.12)});
    if(G.mode!=='sel')for(let i=0;i<14;i++)figs[i].seen(figs[i].root.visible,rt,G.fcut>0);else for(let i=0;i<14;i++){const f=figs[i],v=f.root.visible;f.seen(v,1,true)}
    if(G.starT&&(G.starT.t-=rt)<0)G.starT=null;
@@ -452,19 +473,31 @@ function frame(rt){
    if(live){const r=m.raider,s=hyp(r.vx,r.vz);stepT-=dt*s;if(stepT<0&&s>1){stepT=1.25;SND.fx('step')}SND.chant(m.phase==='struggle'?.12:.32,.94+(1-m.breath/100)*.2)}
    if(!G.rep&&G.repAt&&G.time>G.repAt){G.repAt=0;if(m.phase==='post'&&buf.length>20&&!still)startReplay();else m.wait=false}
   }
-  const eco=!hi||lite()||G.slowGpu,odd=eco&&(G.fN=(G.fN||0)+1)%2,half=lite()&&odd;if(!odd)for(const c of cos)coachBody(c,m,eco?dt*2:dt);
+  // coaches and referees: every frame on a strong machine at 60, less often otherwise. The time they miss is added up
+  const eco=!hi||lite()||G.slowGpu,every=(eco?2:1)*(fast()?2:1);G.owC=(G.owC||0)+dt;G.owR=(G.owR||0)+dt;if(G.kF%every===0){const o=G.owC;G.owC=0;for(const c of cos)coachBody(c,m,o)}
   if(later.length){const [o,T,p]=later.shift();wear(o.f,T,p,true);o.set=0}
   for(const L of subF)for(const[k,o]of L.entries()){if(o.go){const s=L===subF[1]?-1:1;if(leave(o.p,-KE.SEAT.x,s*(KE.SEAT.z+k*KE.SEAT.gap),dt)){o.go=false;o.end=1.2}}if(o.go||o.end>0){if(!o.go)o.end-=dt;o.f.minY=o.go?0:.58;o.f.update(o.p,null,G.time,dt,o.jm);o.jm=false;o.f.write();o.set=1}else if(o.f.wk&&!o.set){o.set=1;o.f.minY=.58;o.f.update(o.p,null,G.time,dt,true);o.f.write()}o.f.seen(!!o.f.wk&&G.mode!=='sel'&&!m.o.train&&!veil(o.p.x,o.p.z),rt,G.fcut>0)}
-  if(!eco||odd)for(const r of refs){const o=r.p;const dt=eco?rt*ts*2:rt*ts;if(o.id<22){const z=m.phase==='timeout'?(m.toT?4.6:-4.6):cl(m.raider.z,-5.5,5.5)*.85,d=z-o.z;o.vz=cl(d*1.6,-2,2)*(Math.abs(d)>.35?1:0);o.z+=o.vz*dt}r.f.seen(!(o.id===21&&cfg.cam==='tv'&&G.mode==='play')&&G.mode!=='sel'&&hyp(o.x-cp.x,o.z-cp.z)>1.9&&(o.id===22||!veil(o.x,o.z)),rt,G.fcut>0);r.f.update(o,m,G.time,dt);r.f.write()}
+  if(G.kF%every===every>>1){const dt=G.owR;G.owR=0;for(const r of refs){const o=r.p;if(o.id<22){const z=m.phase==='timeout'?(m.toT?4.6:-4.6):cl(m.raider.z,-5.5,5.5)*.85,d=z-o.z;o.vz=cl(d*1.6,-2,2)*(Math.abs(d)>.35?1:0);o.z+=o.vz*dt}r.f.seen(!(o.id===21&&cfg.cam==='tv'&&G.mode==='play')&&G.mode!=='sel'&&hyp(o.x-cp.x,o.z-cp.z)>1.9&&(o.id===22||!veil(o.x,o.z)),rt,G.fcut>0);r.f.update(o,m,G.time,dt);r.f.write()}}
   detail(rt)
  }
  exT=Math.max(G.mode==='play'?.32:.22,exT-rt*.16);arena.ex.value+=(exT-arena.ex.value)*(1-Math.exp(-rt*3.7));if((G.cr=(G.cr||0)-rt)<0){G.cr=.4;SND.crowd(exT)}
  arena.update(dt,rt);dustStep(dt);camera(rt||.0001);if(!G.paused)jumbo(rt);if(G.mode==='play'&&!G.rep){hud()}labels(dt);
 }
+/* the frame rate. The game runs as fast as the screen, up to 120. It learns what the screen can do from the shortest gaps between frames.
+   A phone that cannot hold 120 even with a softer picture goes to a steady 60 with the full picture instead */
+const TO_COINS=100;let rafT=0,hz=60,gaps=[],miss=0,f60=false,fpsS=0;
+const goal=()=>cfg.fps==='60'||f60?60:Math.min(120,hz),fast=()=>goal()>90&&fs<.0118;
+function learn(gap){if(gap<4||gap>60)return;gaps.push(gap);if(gaps.length<40)return;gaps.sort((a,b)=>a-b);const g=gaps[8],h=g<7.4?144:g<9.6?120:g<12.4?90:60;gaps=[];if(h>=hz||++miss>12){hz=h;miss=0}}
 function loop(t){
+ // held at 60: leave out the frames in between so that the gaps stay even
+ learn(t-rafT);rafT=t;if(goal()===60&&hz>=115&&t-last<13.2){if(!G.stop)requestAnimationFrame(loop);return}
  const raw=t-last;last=t;const r0=Math.min(.05,raw/1000||.016);fs+=(r0-fs)*(Math.abs(r0-fs)>.012?1:.2);const rt=fs;frame(rt);draw();
  // keep the frame rate up on slower phones by easing the resolution down
- if(raw<400&&!G.paused){fpsT+=raw;if(++fpsN>=50){const ms=fpsT/fpsN;fpsT=fpsN=0;if(ms>24)G.slowGpu=true;let p=G.pr||prMax;if(cfg.gfx!=='high'){if(ms>25&&p>.75)p=Math.max(.75,p*.86);else if(ms<17.5&&p<prMax)p=Math.min(prMax,p*1.06);if(ms>36&&p<=.8&&arena.key.castShadow){arena.key.castShadow=false;blob(true)}if(p!==(G.pr||prMax)){G.pr=p;size()}}}}
+ if(raw<400&&!G.paused){fpsT+=raw;if(++fpsN>=50){const ms=fpsT/fpsN;fpsT=fpsN=0;fpsS=1000/ms;if(ms>24)G.slowGpu=true;let p=G.pr||prMax;const want=1000/goal();
+  if(want<14){ // aiming above 60: first a softer picture, then fewer pose updates for the men who are not in the move, then a steady 60
+   if(!G.rep&&!document.hidden){const soft=cfg.gfx!=='high';if(ms>want*1.13){G.upN=0;if(soft&&p>.8){G.pr=G.top=p=Math.max(.8,p*.88);size()}else if(!G.thin)G.thin=true;else if(ms>want*1.3&&(G.slowN=(G.slowN||0)+1)>=4){f60=true;G.thin=false;G.pr=prMax;size()}}
+    else{G.slowN=0;if(soft&&p<prMax&&ms<want*1.03&&(G.upN=(G.upN||0)+1)>(p<(G.top||9)?5:45)){G.upN=0;G.pr=p=Math.min(prMax,p*1.05);size()}}}
+  }else if(cfg.gfx!=='high'){if(ms>25&&p>.75)p=Math.max(.75,p*.86);else if(ms<17.5&&p<prMax)p=Math.min(prMax,p*1.06);if(ms>36&&p<=.8&&arena.key.castShadow){arena.key.castShadow=false;blob(true)}if(p!==(G.pr||prMax)){G.pr=p;size()}}}}
  if(!G.stop)requestAnimationFrame(loop)}
 /* a soft patch of shade under everybody, in one draw call. With real shadows it only darkens where the feet meet the mat; without them it is the shadow */
 let shade=null;const sM=new THREE.Matrix4(),sQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2),sV=new THREE.Vector3(),sS=new THREE.Vector3();
@@ -545,8 +578,8 @@ function movesUI(){
  <h3>Scoring</h3><div class="mv"><p><b>Raid</b><span>1 for each defender touched, if you get home before 30 seconds and before your breath runs out.</span></p><p><b>Bonus</b><span>1 for crossing the dashed bonus line while 6 or 7 defenders are on court.</span></p><p><b>Tackle</b><span>1 for stopping the raider, 2 with three or fewer defenders left.</span></p><p><b>All out</b><span>2 extra for clearing the whole team. Everyone comes back.</span></p><p><b>Home rule</b><span>Touch someone or cross the baulk line before you return, or you are out.</span></p><p><b>Do or die</b><span>After two empty raids the third must score.</span></p></div>`}
 function setUI(){
  const r=(l,s)=>`<span>${l}</span>${s}`,yn=[['On',true],['Off',false]];
- $('#sheet>div').innerHTML=top('Settings')+`<div class="opt" style="grid-template-columns:minmax(92px,auto) 1fr;gap:10px 14px">${r('Commentary',seg('voice',[['English','en'],['हिन्दी','hi'],['Text only','off']],cfg.voice))}${r('Sound',seg('sfx',yn,cfg.sfx))}${r('Home music',seg('music',yn,cfg.music))}${r('Difficulty',lvSeg())}${r('Camera',seg('cam',CAMS,cfg.cam))}${r('Move hints',seg('hints',yn,cfg.hints))}${r('Graphics',seg('gfx',[['Auto','auto'],['High','high'],['Light','low'],['Smooth','smooth']],cfg.gfx))}${r('Left-handed',seg('left',yn,cfg.left))}${r('Vibration',seg('vib',yn,cfg.vib))}</div><p style="margin:0;font-size:15px;color:var(--soft)">Smooth puts speed first: a smaller crowd, simple shadows and a softer picture. Crowd size and body detail change fully the next time you open the game.</p><div class="row">${touchy||location.search.includes('dev')?'<button class="btn go" data-go="layout">Move the buttons</button>':''}<button class="btn lt" data-go="moves">See all moves</button></div>`;
- segs($('#sheet'),(k,v)=>{if(k==='level'){setLevel(v);return}cfg[k]=v==='true'?true:v==='false'?false:v;applyCfg();if(k==='voice'){SND.set({voice:cfg.voice});SND.hush();SND.say('raid',5)}})}
+ $('#sheet>div').innerHTML=top('Settings')+`<div class="opt" style="grid-template-columns:minmax(92px,auto) 1fr;gap:10px 14px">${r('Commentary',seg('voice',[['English','en'],['हिन्दी','hi'],['Text only','off']],cfg.voice))}${r('Sound',seg('sfx',yn,cfg.sfx))}${r('Home music',seg('music',yn,cfg.music))}${r('Difficulty',lvSeg())}${r('Camera',seg('cam',CAMS,cfg.cam))}${r('Move hints',seg('hints',yn,cfg.hints))}${r('Graphics',seg('gfx',[['Auto','auto'],['High','high'],['Light','low'],['Smooth','smooth']],cfg.gfx))}${r('Frame rate',seg('fps',[['Up to 120','120'],['60','60']],cfg.fps||'120'))}${r('Left-handed',seg('left',yn,cfg.left))}${r('Vibration',seg('vib',yn,cfg.vib))}</div><p style="margin:0;font-size:15px;color:var(--soft)">Smooth puts speed first: a smaller crowd, simple shadows and a softer picture. Crowd size and body detail change fully the next time you open the game.</p><p style="margin:0;font-size:15px;color:var(--soft)">${hz>70?`This screen can show ${Math.min(hz,120)} frames a second.`:'This screen shows 60 frames a second, so the game runs at 60.'} Right now: <b>${Math.round(fpsS)||60} FPS</b>.${f60&&cfg.fps!=='60'?' Your device could not hold 120, so the game is on a steady 60.':' If your device cannot hold 120, the game goes to a steady 60 by itself.'} 120 uses more battery.</p><div class="row">${touchy||location.search.includes('dev')?'<button class="btn go" data-go="layout">Move the buttons</button>':''}<button class="btn lt" data-go="moves">See all moves</button></div>`;
+ segs($('#sheet'),(k,v)=>{if(k==='level'){setLevel(v);return}cfg[k]=v==='true'?true:v==='false'?false:v;if(k==='fps'||k==='gfx'){f60=false;G.thin=false;G.slowN=0;G.top=0}applyCfg();if(k==='voice'){SND.set({voice:cfg.voice});SND.hush();SND.say('raid',5)}})}
 function applyCfg(){store.set('cfg',cfg);SND.set({voice:cfg.voice,sfx:cfg.sfx,music:cfg.music});document.documentElement.classList.toggle('left',cfg.left);if(ren){prMax=cfg.gfx==='high'?Math.min(devicePixelRatio||1,2):cfg.gfx==='low'?1:lite()?Math.min(.95,(devicePixelRatio||1)*.6):Math.max(prMax,1);if(arena){arena.lite(lite());if(lite()&&arena.key.castShadow||!lite()&&G.blob&&cfg.gfx!=='low'){arena.key.castShadow=!lite();blob(lite())}}G.pr=Math.min(G.pr||prMax,prMax);if(cfg.gfx==='high')G.pr=prMax;size()}}
 function results(full,e){
  const m=G.m;G.mode='res';SND.chant(0);const [A,B]=m.teams,S=m.stat,D=m.score[0]-m.score[1];
@@ -634,8 +667,8 @@ function subsUI(){const m=G.m;G.back='pause';$('#sheet>div').innerHTML=top('Subs
 /* ---- timeouts ---- */
 function askTime(){const m=G.m;if(G.mode!=='play'||G.paused||G.rep||!m||m.o.train||m.o.endless||m.o.two||m.golden||m.so||m.to[0]<1||/walk|toss|full|half|timeout/.test(m.phase))return;SND.start();SND.fx('ui');if(m.phase==='pre'){m.wantTo=0;m.pt=Math.max(m.pt,.51);return}G.toQ=!G.toQ;chip(G.toQ?'Timeout after this raid':'Timeout cancelled','cam')}
 function timeOn(t){const m=G.m,T=m.teams[t],q=$('#tob'),us=t===0;m.o.toLen=us?25:15;SND.hush();SND.chant(0);SND.fx('whistle',.8);SND.fx('dhol',6,.6);tipOff();$('#pick').classList.add('hide');$('#rcard').classList.add('hide');G.cut=true;va=null;
- if(us){CR.earn(50);G.prize.push(['Timeout',50]);if(m.tk)m.tk.to=1;SND.fx('ready')}
- q.innerHTML=`<div class="th" style="${tst(T)}">${crest(T)}<div><b>${us?'Your timeout':esc(T.name)+' timeout'}</b><span>${us?`${COIN}+50 coins. Everyone gets some energy back.`:'Use it to rest your men or make a change.'}</span></div><i id="toc">${m.o.toLen}</i></div><p class="tt2"><b>${coachN(m.teams[0])}:</b> ${halfLine(m)}</p><div id="tsub"></div><button class="btn go" data-go="timeend">Back to the mat</button>`;q.classList.remove('hide');q.scrollTop=0;delete memo.toc;subBox($('#tsub'),m);arena.led('TIMEOUT','#b3261c');setTimeout(()=>G.m===m&&arena.led('KHEL KABADDI'),9000)}
+ if(us){CR.earn(TO_COINS);G.prize.push(['Timeout',TO_COINS]);if(m.tk)m.tk.to=1;SND.fx('ready')}
+ q.innerHTML=`<div class="th" style="${tst(T)}">${crest(T)}<div><b>${us?'Your timeout':esc(T.name)+' timeout'}</b><span>${us?`${COIN}+${TO_COINS} coins. Everyone gets some energy back.`:'Use it to rest your men or make a change.'}</span></div><i id="toc">${m.o.toLen}</i></div><p class="tt2"><b>${coachN(m.teams[0])}:</b> ${halfLine(m)}</p><div id="tsub"></div><button class="btn go" data-go="timeend">Back to the mat</button>`;q.classList.remove('hide');q.scrollTop=0;delete memo.toc;subBox($('#tsub'),m);arena.led('TIMEOUT','#b3261c');setTimeout(()=>G.m===m&&arena.led('KHEL KABADDI'),9000)}
 /* choose a club. Each one keeps its own season, line-up and growth, so changing loses nothing */
 function clubPick(d){const C=CR.d;d.innerHTML=topC('Choose your club')+`<p style="margin:0">Bid in the player auction, play the league, and finish in the top eight to reach the title race. Every club keeps its own season and players, so you can change club at any time.</p><div class="opt"><span>New season</span>${seg('long',[['11 matches',false],['18 matches',true]],store.get('long',false))}</div><div class="pickt clubs">${TEAMS.map(t=>{const s=CR.seasonOf(t.id),st=s?s.over?`Season ${s.n} finished`:s.po?`Season ${s.n}, playoffs`:`Season ${s.n}, round ${s.round+1}`:`${t.squad[t.star.i].name}: ${t.star.n}`;return`<button data-c="${t.id}" class="tt ${t.id===C.team?'mine':''}" style="${tst(t)}">${crest(t)}<span>${esc(t.name)}<small>${esc(st)}</small></span></button>`}).join('')}</div>`;
  segs(d,(k,v)=>store.set('long',v==='true'));d.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{SND.start();SND.fx('go');const id=+b.dataset.c;myClub(id);if(!C.season||C.season.over)CR.start(id,store.get('long',false));seasonUI();$('#sheet').scrollTop=0})}
@@ -774,6 +807,6 @@ function coachStep(dt){const t=G.train,l=LES[t.i],m=G.m;if(t.done){t.done+=dt;if
 const P2=EXTRA({$,$$,esc,cl,num,tst,ink,G,CR,store,cfg,pickd,toast,go,show,seg,segs,top,topC,startMatch,buzz,COIN,STAR_I,num4,RT,DT,RL,AT,plain,touchy,still,startReplay,endReplay,buf,kind,keys,BACK,redress,myClub,teamUI,demo,
  port:()=>port,arena:()=>arena,ren:()=>ren,scene:()=>scene,cam:()=>cam,vcam:()=>vcam,setBtns:()=>{bmode='';btns()},btnScale:()=>{const b=$('#btns');return b.getBoundingClientRect().width/b.offsetWidth||1}});
 /* for automated play-testing */
-if(/[?&]dev\b/.test(location.search))G.dev={cos,subF,buf,get vcam(){return vcam},startReplay,askTime,get scene(){return scene},get arena(){return arena},get cam3(){return cam},get ren(){return ren},get refs(){return refs},KL,frame,render:draw,go,train,startMatch,endReplay,doAct,cfg,pickd,cam:cp,figs,CR,kind,quick};
+if(/[?&]dev\b/.test(location.search))G.dev={loop,rate:()=>({hz,f60,goal:goal(),fps:Math.round(fpsS),pr:+(G.pr||prMax).toFixed(2),prMax,thin:!!G.thin,fast:fast(),slow:!!G.slowGpu}),cos,subF,buf,get vcam(){return vcam},startReplay,askTime,get scene(){return scene},get arena(){return arena},get cam3(){return cam},get ren(){return ren},get refs(){return refs},KL,frame,render:draw,go,train,startMatch,endReplay,doAct,cfg,pickd,cam:cp,figs,CR,kind,quick};
 boot();
 })();

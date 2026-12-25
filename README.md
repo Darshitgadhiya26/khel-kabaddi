@@ -7,6 +7,7 @@ A 3D kabaddi game that runs in the browser, on phones and computers.
 - Raids with touch, kick, dubki, jump and dodge, plus three advanced touches: running touch, toe touch and frog jump
 - Defenders who close up, strike in pairs and learn the moves you repeat
 - Player confidence and team chemistry that grow as men play together
+- Up to 120 frames a second on 120 Hz screens, with full-screen replays
 - Real line rules: step out of court and you are out, and the lobby opens only after a touch
 - Seven-a-side matches with a toss, combos, star moves, video reviews, referee cards and a five-raid tie-breaker
 - 12 clubs with 12 players each, a captain, substitutions and timeouts. You can also create your own club
