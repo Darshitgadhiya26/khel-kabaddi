@@ -69,6 +69,7 @@ function story(){if(m.half===2&&!st.h2){st.h2=1;return}const t=m.turn,d=1-t,n=m.
 /* the raid is over: the call, the stadium speaker, the story, then the expert, as far as there is time */
 function ended(e){const r=e.raider,T=e.tacklers,d=T[0],en=!!m.o.endless,big=e.superRaid||e.superTackle||e.allout>=0,tk=e.out&&e.why==='tackle';SND.drop(9);Z=null;let L;st.x='';SND.untag('soon');
  if(st.card&&e.why==='foul'){st.card=0;return}
+ if(e.why==='lineout'&&e.allout<0)return; // nothing is recorded for this one: the banner and the whistle say it
  if(!e.out)L=[P(e.superRaid?'super':e.pts>1?'safe2':e.pts?'safe1':!en&&m.empty[e.team]===2&&R()<.65?'emp2':'empty')];
  else if(tk)L=[P(e.superTackle?'supertackle':'tackle')];
  else L=[P(e.why==='dodfail'?'empty':e.why)];
