@@ -331,6 +331,27 @@ h4{font:600 24px/1 Teko,sans-serif;margin:4px 0 -6px;color:var(--soft)}@media(ma
 
 <div id="tob" class="hide" role="dialog" aria-label="Timeout"></div>
 <div id="adb" class="hide" aria-hidden="true"></div>
+<style>
+/* cinema look: the same grain, bevel, floodlight and warm grade as the 3D panels, for the parts that stay flat on the page.
+   --grain and --disc are painted by ui3.js from the noise and normal maps */
+.u3 #sb,.u3 #tags .nm{opacity:0}.u3 #sb *{animation:none!important}
+.cin{--cream:#fff0d4;--soft:#eccaae;--plum:#200b11;--plum2:#3a1727;--red:#e64b2a;--red2:#b5371a}
+.cin :is(.btn,.hint,#toast b,#toast p span,#chips span,#mash h2,#mash em,.purse,.lvb,.seg,.stat,.day,.dy,.mis div,.mc,.tro div,.prz span,.upr,.trn,.lres div,.nxt,.vnb,.a4 div,#coach,#pz,#cb,#tb,#pbs button,.mats button,.wk7 div,.nxm){background-image:var(--grain)}
+.cin :is(.btn,#toast b,#mash h2,#chips span,.purse,.lvb,.vnb,#pz,#cb,#tb,#pbs button){box-shadow:inset 0 1px 0 rgba(255,232,190,.55),inset 1px 0 0 rgba(255,232,190,.18),inset -1px 0 0 rgba(20,3,10,.25),inset 0 -2px 0 rgba(20,3,10,.42),inset 0 -10px 14px -9px rgba(20,3,10,.4),0 2px 3px rgba(14,2,8,.5),0 10px 18px -5px rgba(14,2,8,.55)}
+.cin :is(.stat,.day,.dy,.mis div,.mc,.tro div,.upr,.trn,.nxt,.seg,.nxm,.wk7 div,.a4 div,.mt,.card){box-shadow:inset 0 1px 0 rgba(255,232,190,.2),inset 0 -2px 0 rgba(14,2,8,.32),0 7px 13px -6px rgba(14,2,8,.55)}
+.cin .btn.go{box-shadow:inset 0 1px 0 rgba(255,232,190,.65),inset 0 -2px 0 rgba(60,6,6,.5),inset 0 -12px 16px -9px rgba(60,6,6,.5),0 2px 3px rgba(14,2,8,.5),0 0 26px -2px rgba(255,132,54,.55)}
+.cin .hint{box-shadow:0 0 0 3px var(--red2),inset 0 -8px 12px -8px rgba(160,60,20,.45),0 9px 16px -2px rgba(14,2,8,.6),0 0 26px 4px rgba(255,150,60,.5)}
+.cin .seg button[aria-pressed=true],.cin #pick .on,.cin .mc.on,.cin .mats .on{box-shadow:inset 0 1px 0 #fff8e6,inset 0 -9px 13px -8px rgba(190,96,30,.5),0 0 18px 1px rgba(255,186,92,.42)}
+.cin #btns button:not(.g){background-image:var(--disc);background-size:100% 100%;box-shadow:inset 0 0 0 3px rgba(255,236,200,.72),0 2px 4px rgba(14,2,8,.55),0 12px 18px -4px rgba(14,2,8,.6)}
+.cin #btns button.m{box-shadow:inset 0 0 0 4px var(--cream),0 3px 5px rgba(14,2,8,.55),0 14px 22px -4px rgba(14,2,8,.6),0 0 24px -2px rgba(255,120,52,.45)}
+.cin #btns button.call,.cin #btns button.tq{box-shadow:inset 0 0 0 3px var(--cream),0 4px 8px rgba(14,2,8,.5),0 0 26px 5px rgba(255,190,96,.65)}
+.cin #btns svg{filter:drop-shadow(0 1px 0 rgba(20,3,10,.5))}
+.cin #breath{filter:drop-shadow(0 0 5px rgba(255,170,80,.45))}.cin #brw{background-image:var(--grain);box-shadow:inset 0 2px 5px rgba(10,1,5,.6),0 6px 12px -4px rgba(14,2,8,.55)}
+.cin #mash p{box-shadow:0 0 0 3px var(--cream),inset 0 3px 6px rgba(10,1,5,.7),0 9px 16px rgba(14,2,8,.5)}.cin #mash p i{background-image:var(--grain);box-shadow:inset 0 2px 0 rgba(255,226,180,.4),0 0 16px rgba(255,120,50,.7)}
+.cin :is(#toast b,#mash h2,#res h2,.sheet h2){text-shadow:0 0 .08em rgba(255,214,140,.5),0 0 .42em rgba(255,150,50,.38)}
+.cin .sheet{background-image:var(--grain),radial-gradient(130% 70% at 50% -12%,rgba(255,166,78,.24),transparent 70%)}
+.cin #toast.on{animation-name:ts3}@keyframes ts3{0%{opacity:0;transform:scale(1.8);filter:blur(12px)}9%{opacity:1;transform:scale(1);filter:none}82%{opacity:1;transform:none;filter:none}100%{opacity:0;transform:translateY(-18px);filter:blur(5px)}}
+</style>
 <script src="lib/three.min.js"></script>
 <script src="sdk.js"></script>
 <script src="engine.js"></script>
@@ -339,6 +360,7 @@ h4{font:600 24px/1 Teko,sans-serif;margin:4px 0 -6px;color:var(--soft)}@media(ma
 <script src="physics.js"></script>
 <script src="crest.js"></script>
 <script src="arena.js"></script>
+<script src="ui3.js"></script>
 <script src="audio.js"></script>
 <script src="lines.js"></script>
 <script src="voice.js"></script>

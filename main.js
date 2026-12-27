@@ -3,7 +3,7 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],cl=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,hyp=Math.hypot,R=Math.random;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),ink=c=>FIG.lum(c)>.45?'#1d0913':'#fff6ea';
 const store={get(k,d){try{return JSON.parse(SAVE.get(k))??d}catch(e){return d}},set(k,v){SAVE.set(k,JSON.stringify(v))}};
-const cfg=Object.assign({voice:'en',sfx:true,hints:true,gfx:'auto',left:false,vib:true,cam:'classic',music:true},store.get('cfg',{}));
+const cfg=Object.assign({voice:'en',sfx:true,hints:true,gfx:'auto',left:false,vib:true,cam:'classic',music:true,cin:true},store.get('cfg',{}));
 const pickd=Object.assign({a:0,b:1,level:1,half:90},store.get('pick',{}));let cup=store.get('cup',null);const CR=CAREER.load();pickd.level=cl(pickd.level|0,0,3);CR.lvl=pickd.level;
 const setLevel=v=>{pickd.level=CR.lvl=cl(+v,0,3);store.set('pick',pickd)},LV=()=>KE.LEVEL[pickd.level].name;
 /* how easily a raider gets out of a hold, in words */
@@ -35,8 +35,8 @@ async function boot(){
  const rt={id:9,tag:'REF',a:'#f4eee6',b:'#241420'};for(let i=0;i<3;i++){const f=new FIG.Figure(geo,env,true);f.dress(rt,{i,name:'Referee',num:'',pow:.5});scene.add(f.root);refs.push({f,p:{id:20+i,x:i===2?0:i?6.2:-6.2,z:i===2?-7.3:0,vx:0,vz:0,yaw:i===2?0:i?-Math.PI/2:Math.PI/2,st:i===1?'talk':'fold',act:null}})}refs[0].p.x=-5.64;
  for(let t=0;t<2;t++){const f=new FIG.Figure(geo,env,true),s=t?-1:1;scene.add(f.root);cos.push({f,t,s,p:{id:23+t,x:CX,z:s*2.6,vx:0,vz:0,yaw:Math.PI/2,st:'fold',cel:null,act:null},u:0})}
  {const g2=hi?LODS[1]:far;for(let t=0;t<2;t++)subF.push([...Array(hi?5:3)].map((_,k)=>{const f=new FIG.Figure(g2,env,false),s=t?-1:1;scene.add(f.root);return{f,p:{id:40+t*5+k,team:null,x:-KE.SEAT.x,z:s*(KE.SEAT.z+k*KE.SEAT.gap),vx:0,vz:0,yaw:-Math.PI/2,st:'sit',act:null}}}))}
- vcam=new THREE.PerspectiveCamera(24,2.48,.1,90);benches();markers();
- await prog('Switching on the floodlights',88);bind();size();addEventListener('resize',size);demo();if(lite())arena.key.castShadow=false;ren.compile(scene,cam);{const f=figs[0];f.fd=.5;f.seen(true,.001);ren.compile(scene,cam);f.seen(true,1,true)}try{vcam.position.set(10,4.6,0);vcam.lookAt(0,.5,0);arena.shoot(ren,vcam)}catch(e){G.noVid=true}
+ vcam=new THREE.PerspectiveCamera(24,2.48,.1,90);benches();markers();UI3.boot(ren,scene);
+ await prog('Switching on the floodlights',88);bind();size();addEventListener('resize',size);demo();if(lite())arena.key.castShadow=false;ren.compile(scene,cam);{const f=figs[0];f.fd=.5;f.seen(true,.001);ren.compile(scene,cam);f.seen(true,1,true)}UI3.warm(ren);try{vcam.position.set(10,4.6,0);vcam.lookAt(0,.5,0);arena.shoot(ren,vcam)}catch(e){G.noVid=true}
  SND.set({voice:cfg.voice,sfx:cfg.sfx,music:cfg.music});SND.onLine=caption;applyCfg();
  SND.mute('site',CG.muted);CG.onMute=v=>SND.mute('site',v);CG.late=v=>{SND.mute('ad',v);if(v)pause(true)};for(const n of['touchend','click','keydown'])addEventListener(n,()=>SND.wake(),{passive:true});
  try{const k=navigator.keyboard&&await navigator.keyboard.getLayoutMap();if(k)k.forEach((v,c)=>{if(/^[a-z]$/i.test(v))KL[c]=v.toUpperCase()})}catch(e){}LES=lessons();
@@ -77,7 +77,7 @@ function dress(A,B){[A,B].forEach((T,t)=>{T.squad.slice(0,7).forEach((p,i)=>wear
  const k=[A.id,B.id,A.a,B.a,A.b,B.b,A.tag,B.tag,A.name,B.name].join('|');if(k!==dressed){dressed=k;arena.fans(A,B)}}
 function seats(t,T,L){subF[t].forEach((o,k)=>{const p=L[k];if(p&&o.f.wk!==who(T,p)&&!o.go)later.push([o,T,p])})}
 function newMatch(o){
- const A=o.teams[0],B=o.teams[1];dress(A,B);buf.length=0;if(G.rep){G.rep=null;$('#rep').classList.add('hide');$('#tags').classList.remove('hide')}G.repAt=0;G.cap=0;G.eye=G.slow=G.hit=G.shake=0;
+ const A=o.teams[0],B=o.teams[1];dress(A,B);buf.length=0;if(G.rep){G.rep=null;$('#rep').classList.add('hide');$('#tags').classList.remove('hide')}G.repAt=0;G.cap=0;G.soft3=false;G.eye=G.slow=G.hit=G.shake=0;
  G.m=new KE.Match(Object.assign({emit:(n,e)=>G.on&&G.on(n,e)},o));
  G.m.step(0);if(G.m.phase!=='walk')G.m.P.forEach(p=>{if(p.on){p.x=p.hx||0;p.z=p.hz||0}});if(arena.trophy)arena.trophy.visible=false;G.snap=true;board();return G.m}
 function demo(){G.on=(n,e)=>{if(n==='end'&&(e.pts||e.dpts)){excite(.8);if(e.dpts)puff(e.raider.x,e.raider.z,10)}if(n==='half')G.m.resume();if(n==='full')demo()};const nT=TEAMS.length,a=Math.floor(R()*nT);newMatch({teams:[TEAMS[pickd.a],TEAMS[pickd.a===a?(a+3)%nT:a]],user:false,level:1,half:200});G.mode='menu'}
@@ -205,7 +205,7 @@ function draw(){const p=G.rep,SM=ren.shadowMap;SM.autoUpdate=false;if(!p||!p.ful
   // above about 90 frames a second the shadows are redrawn every other frame: nobody can see it and it saves a third of the work
   SM.needsUpdate=shOn(!(fast()&&(G.kS=!G.kS)));
   // through his eyes his own head must not be in the way
-  const hb=G.eyes&&!G.rep&&figs[G.m.P.indexOf(G.m.raider)].bones[4];if(hb)hb.scale.setScalar(.001);ren.render(scene,cam);if(hb)hb.scale.setScalar(1);return}
+  const hb=G.eyes&&!G.rep&&figs[G.m.P.indexOf(G.m.raider)].bones[4];if(hb)hb.scale.setScalar(.001);ren.render(scene,cam);if(hb)hb.scale.setScalar(1);if(!p)UI3.draw(ren);return}
  SM.needsUpdate=shOn(true);if(!p.rv){if(buf[p.i])drawReplay(p);else ren.render(scene,cam);return}
  const S=figs.map(f=>f.save()),O=[...refs.map(r=>r.f),...cos.map(c=>c.f)].map(f=>[f,f.root.visible]),C={p:cam.position.clone(),q:cam.quaternion.clone(),f:cam.fov};spotCam(cam);O.forEach(([f])=>f.root.visible=f.root.visible&&hyp(f.root.position.x-cam.position.x,f.root.position.z-cam.position.z)>2.6);
  ren.render(scene,cam);if(spotM)spotM.visible=false;figs.forEach((f,i)=>f.load(S[i],S[i],0));O.forEach(([f,v])=>f.root.visible=v);cam.position.copy(C.p);cam.quaternion.copy(C.q);cam.fov=C.f;cam.updateProjectionMatrix()}
@@ -276,8 +276,8 @@ function hud(){
 function hudRun(){const m=G.m,T=m.teams[0],b=Math.max(CR.d.best,m.score[0]);[['#tA',T,m.score[0],'Score',m.lives],['#tB',{a:'#34122a',b:'#ffc53d',name:'',tag:''},b,'Best',-1]].forEach(([q,t,v,l,n])=>{const e=$(q);tint(e,t);e.dataset.k='';e.querySelector('.cr').innerHTML=n<0?'':crest(t);e.querySelector('b').innerHTML=`<em>${l}</em><s>${l}</s>`;const c=e.querySelector('i');c.style.fontSize=W<700&&v>=1e4?(v>=1e5?'20px':'24px'):'';if(c.textContent!==num(v)){c.textContent=num(v);if(v&&n>=0){c.classList.remove('up');void c.offsetWidth;c.classList.add('up')}}e.querySelector('.pips').innerHTML=n<0?'':[0,1,2].map(i=>`<u class="${i<n?'on':''}"></u>`).join('');e.setAttribute('aria-label',l+' '+v+(n<0?'':', '+n+' lives'))})}
 /* floating labels */
 const v3=()=>_v;let _v;const pops=[];
-function pop(p,t){const d=document.createElement('div');d.className='pop';d.textContent=t;$('#tags').append(d);pops.push({d,p,t:0})}
-function place(d,x,y,z,s=1){_v=_v||new THREE.Vector3();_v.set(x,y,z).project(cam);const on=_v.z<1&&Math.abs(_v.x)<1.1;d.style.display=on?'':'none';if(on)d.style.transform=`translate(${((_v.x+1)/2*W).toFixed(1)}px,${Math.max(port?0:182,(1-_v.y)/2*H).toFixed(1)}px) scale(${s})`}
+function pop(p,t){const h=pops.reduce((a,o)=>o.p===p&&o.t<.7?Math.max(a,(o.h||0)+.42):a,0),d=document.createElement('div');d.className='pop';d.textContent=t;$('#tags').append(d);pops.push({d,p,t:0,h})}
+function place(d,x,y,z,s=1){_v=_v||new THREE.Vector3();_v.set(x,y,z).project(cam);const on=_v.z<1&&Math.abs(_v.x)<1.1;d.style.display=on?'':'none';d.at=[(_v.x+1)/2*W,Math.max(port?0:182,(1-_v.y)/2*H),on];if(on)d.style.transform=`translate(${((_v.x+1)/2*W).toFixed(1)}px,${Math.max(port?0:182,(1-_v.y)/2*H).toFixed(1)}px) scale(${s})`}
 /* a warning about a man beside or behind him stands at that edge of the picture */
 function edge(d,x,y,z){place(d,x,y,z);if(d.style.display!=='none'&&Math.abs(_v.x)<.72)return;const b=cp.tz-cp.z,a=cp.tx-cp.x,q=(x-cp.x)*-b+(z-cp.z)*a>0?1:-1;d.style.display='';d.style.transform=`translate(${W*(q>0?.8:.2)}px,${H*.4}px)`}
 const tag=(c)=>{const d=document.createElement('div');d.className=c;d.style.display='none';$('#tags').append(d);return d};let nmT,hinT;
@@ -291,7 +291,7 @@ function labels(dt){
  /* the same three buttons turn into the advanced touches when the moment is right */
  {const r=m.raider,on=G.mode==='play'&&m.phase==='raid'&&m.isUserRaid()&&!m.o.two&&r;if(!on||!r.act)put('tq',on?m.pick(r,'hand')+' '+m.pick(r,'kick')+' '+m.pick(r,'jump'):'',v=>{if(!v)return;const q=v.split(' ');['hand','kick','jump'].forEach((n,i)=>{const b=$(`#btns [data-n=${n}]`),k=q[i];if(!b||b.dataset.k===k)return;b.dataset.k=k;const t=TECH[k];b.classList.toggle('tq',!!t);b.querySelector('svg').innerHTML=IC[k]||IC[n];b.children[1].textContent=t?t[1]:SET.raid.find(s=>s[1]===n)[2]})})}
  put('call',G.call,v=>$$('#btns button').forEach(b=>b.classList.toggle('call',!!v&&b.dataset.n===v)));
- for(let i=pops.length;i--;){const o=pops[i];o.t+=dt;if(o.t>1.1){o.d.remove();pops.splice(i,1)}else{place(o.d,o.p.x,(G.eyes?1.8:2.55)+o.t*(G.eyes?.3:.7),o.p.z,o.t<.12?1.5-o.t*4:1);o.d.style.opacity=o.t>.8?(1.1-o.t)/.3:1}}
+ for(let i=pops.length;i--;){const o=pops[i];o.t+=dt;if(o.t>1.1){o.d.remove();pops.splice(i,1)}else{place(o.d,o.p.x,(G.eyes?1.8:2.55)+(o.h||0)*(port?1.25:.8)+o.t*(G.eyes?.3:.7),o.p.z,o.t<.12?1.5-o.t*4:1);o.d.style.opacity=o.t>.8?(1.1-o.t)/.3:1}}
  ringS.visible=!!me&&live;if(me){ringS.position.set(me.x,.016,me.z);const s=1+Math.sin(G.time*6)*.04;ringS.scale.set(s,s,s)}
  const o2=m.o.two&&m.isUserRaid()?m.sel:m.raider,rr=live&&!!o2&&(m.o.two||!m.isUserRaid())&&m.phase!=='pre';ringR.visible=rr;if(rr)ringR.position.set(o2.x,.015,o2.z);
  reach.visible=live&&m.isUserRaid()&&m.phase==='raid';if(reach.visible){reach.position.set(me.x,.014,me.z);reach.rotation.z=me.yaw+Math.PI}
@@ -518,8 +518,11 @@ function frame(rt){
   detail(rt)
  }
  exT=Math.max(G.mode==='play'?.32:.22,exT-rt*.16);arena.ex.value+=(exT-arena.ex.value)*(1-Math.exp(-rt*3.7));if((G.cr=(G.cr||0)-rt)<0){G.cr=.4;SND.crowd(exT)}
- arena.update(dt,rt);dustStep(dt);camera(rt||.0001);if(!G.paused)jumbo(rt);if(G.mode==='play'&&!G.rep){hud()}labels(dt);
+ arena.update(dt,rt);dustStep(dt);camera(rt||.0001);if(!G.paused)jumbo(rt);if(G.mode==='play'&&!G.rep){hud()}labels(dt);cine(rt||0);
 }
+/* the lit 3D scoreboard, clock, name and point calls (ui3.js). Phones set to Smooth, or too slow for shadows, keep the flat ones */
+function cine(rt){const m=G.m;const p=G.pr||prMax;if(p<.95&&devicePixelRatio>1.3)G.soft3=true;UI3.use(cfg.cin&&!lite()&&!G.noSh&&!G.soft3);if(!UI3.on||!m)return;const me=m.isUserRaid()?m.raider:m.sel;
+ UI3.frame({m,cam,W,H,dt:rt,dp:G.pr||prMax,calm:still,eyes:!!G.eyes,show:(G.mode==='play'||G.paused)&&!G.rep&&!m.o.two,tag:nmT&&me?{d:nmT,p:{x:me.x,y:2.12+(me.act?.3:0),z:me.z}}:null,pops})}
 /* the frame rate. The game runs as fast as the screen, up to 120. It learns what the screen can do from the shortest gaps between frames.
    A phone that cannot hold 120 even with a softer picture goes to a steady 60 with the full picture instead */
 const TO_COINS=100;let rafT=0,hz=60,gaps=[],miss=0,f60=false,fpsS=0;
@@ -623,9 +626,9 @@ function movesUI(){
  <h3>Scoring</h3><div class="mv"><p><b>Raid</b><span>1 for each defender touched, if you get home before 30 seconds and before your breath runs out.</span></p><p><b>Bonus</b><span>1 for crossing the dashed bonus line while 6 or 7 defenders are on court.</span></p><p><b>Tackle</b><span>1 for stopping the raider, 2 with three or fewer defenders left.</span></p><p><b>All out</b><span>2 extra for clearing the whole team. Everyone comes back.</span></p><p><b>Home rule</b><span>Touch someone or cross the baulk line before you return, or you are out.</span></p><p><b>Do or die</b><span>After two empty raids the third must score.</span></p></div>`}
 function setUI(){
  const r=(l,s)=>`<span>${l}</span>${s}`,yn=[['On',true],['Off',false]];
- $('#sheet>div').innerHTML=top('Settings')+`<div class="opt" style="grid-template-columns:minmax(92px,auto) 1fr;gap:10px 14px">${r('Commentary',seg('voice',[['English','en'],['हिन्दी','hi'],['Text only','off']],cfg.voice))}${r('Sound',seg('sfx',yn,cfg.sfx))}${r('Home music',seg('music',yn,cfg.music))}${r('Difficulty',lvSeg())}${r('Camera',seg('cam',CAMS,cfg.cam))}${r('Move hints',seg('hints',yn,cfg.hints))}${r('Graphics',seg('gfx',[['Auto','auto'],['High','high'],['Light','low'],['Smooth','smooth']],cfg.gfx))}${r('Frame rate',seg('fps',[['Up to 120','120'],['60','60']],cfg.fps||'120'))}${r('Left-handed',seg('left',yn,cfg.left))}${r('Vibration',seg('vib',yn,cfg.vib))}</div><p style="margin:0;font-size:15px;color:var(--soft)">Smooth puts speed first: a smaller crowd, simple shadows and a softer picture. Crowd size and body detail change fully the next time you open the game.</p><p style="margin:0;font-size:15px;color:var(--soft)">${hz>70?`This screen can show ${Math.min(hz,120)} frames a second.`:'This screen shows 60 frames a second, so the game runs at 60.'} Right now: <b>${Math.round(fpsS)||60} FPS</b>.${f60&&cfg.fps!=='60'?' Your device could not hold 120, so the game is on a steady 60.':' If your device cannot hold 120, the game goes to a steady 60 by itself.'} 120 uses more battery.</p><div class="row">${touchy||location.search.includes('dev')?'<button class="btn go" data-go="layout">Move the buttons</button>':''}<button class="btn lt" data-go="moves">See all moves</button></div>`;
+ $('#sheet>div').innerHTML=top('Settings')+`<div class="opt" style="grid-template-columns:minmax(92px,auto) 1fr;gap:10px 14px">${r('Commentary',seg('voice',[['English','en'],['हिन्दी','hi'],['Text only','off']],cfg.voice))}${r('Sound',seg('sfx',yn,cfg.sfx))}${r('Home music',seg('music',yn,cfg.music))}${r('Difficulty',lvSeg())}${r('Camera',seg('cam',CAMS,cfg.cam))}${r('Cinema look',seg('cin',yn,cfg.cin))}${r('Move hints',seg('hints',yn,cfg.hints))}${r('Graphics',seg('gfx',[['Auto','auto'],['High','high'],['Light','low'],['Smooth','smooth']],cfg.gfx))}${r('Frame rate',seg('fps',[['Up to 120','120'],['60','60']],cfg.fps||'120'))}${r('Left-handed',seg('left',yn,cfg.left))}${r('Vibration',seg('vib',yn,cfg.vib))}</div><p style="margin:0;font-size:15px;color:var(--soft)">Smooth puts speed first: a smaller crowd, simple shadows and a softer picture. Crowd size and body detail change fully the next time you open the game.</p><p style="margin:0;font-size:15px;color:var(--soft)">${hz>70?`This screen can show ${Math.min(hz,120)} frames a second.`:'This screen shows 60 frames a second, so the game runs at 60.'} Right now: <b>${Math.round(fpsS)||60} FPS</b>.${f60&&cfg.fps!=='60'?' Your device could not hold 120, so the game is on a steady 60.':' If your device cannot hold 120, the game goes to a steady 60 by itself.'} 120 uses more battery.</p><div class="row">${touchy||location.search.includes('dev')?'<button class="btn go" data-go="layout">Move the buttons</button>':''}<button class="btn lt" data-go="moves">See all moves</button></div>`;
  segs($('#sheet'),(k,v)=>{if(k==='level'){setLevel(v);return}cfg[k]=v==='true'?true:v==='false'?false:v;if(k==='fps'||k==='gfx'){f60=false;G.thin=false;G.slowN=0;G.top=0}applyCfg();if(k==='voice'){SND.set({voice:cfg.voice});SND.hush();SND.say('raid',5)}})}
-function applyCfg(){store.set('cfg',cfg);SND.set({voice:cfg.voice,sfx:cfg.sfx,music:cfg.music});document.documentElement.classList.toggle('left',cfg.left);if(ren){prMax=cfg.gfx==='high'?Math.min(devicePixelRatio||1,2):cfg.gfx==='low'?1:lite()?Math.min(.95,(devicePixelRatio||1)*.6):Math.max(prMax,1);if(arena){arena.lite(lite());if(lite()&&!G.noSh)shadows(false);else if(!lite()&&G.noSh&&cfg.gfx!=='low')shadows(true)}G.pr=Math.min(G.pr||prMax,prMax);if(cfg.gfx==='high')G.pr=prMax;size()}}
+function applyCfg(){store.set('cfg',cfg);document.documentElement.classList.toggle('cin',!!cfg.cin);SND.set({voice:cfg.voice,sfx:cfg.sfx,music:cfg.music});document.documentElement.classList.toggle('left',cfg.left);if(ren){prMax=cfg.gfx==='high'?Math.min(devicePixelRatio||1,2):cfg.gfx==='low'?1:lite()?Math.min(.95,(devicePixelRatio||1)*.6):Math.max(prMax,1);if(arena){arena.lite(lite());if(lite()&&!G.noSh)shadows(false);else if(!lite()&&G.noSh&&cfg.gfx!=='low')shadows(true)}G.pr=Math.min(G.pr||prMax,prMax);if(cfg.gfx==='high')G.pr=prMax;size()}}
 function results(full,e){
  const m=G.m;G.mode='res';SND.chant(0);const [A,B]=m.teams,S=m.stat,D=m.score[0]-m.score[1];
  const row=(l,k)=>{const a=S[0][k],b=S[1][k],x=Math.max(a,b,1);return`<b>${a}</b><u class="l"><i style="width:${a/x*100}%;--c:${A.a}"></i></u><span>${l}</span><u><i style="width:${b/x*100}%;--c:${B.a}"></i></u><b>${b}</b>`};
