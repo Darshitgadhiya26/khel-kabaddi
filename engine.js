@@ -68,8 +68,8 @@ const as=n=>(HOLD[n]||MOVE[n]||{}).as||n;
 const LEVEL=[
  {name:'Easy',        wind:1.4, haz:.42,react:.28,right:.6, taps:3.0,gap:1.6,lunge:[1.8,3.2],spd:.91,grip:.8, run:.94,duo:0,  fake:0,  more:0,  bonus:.3,best:.45,mates:.5, tech:.08,lead:0,team:.1, read:.05,learn:0,slip:1.25,pull:6,know:.25,line:.5,hint:0},
  {name:'Medium',      wind:1.02,haz:1.46,react:.64,right:.83,taps:6,gap:.82,lunge:[1.05,2.1],spd:1.05,grip:1.24,run:1.02,duo:.14,fake:0,  more:.06,bonus:.4,best:.55,mates:.4, tech:.25,lead:.1,team:.4, read:.22,learn:.3,slip:.95,pull:6.8,know:.6,line:.28,hint:0},
- {name:'Hard',        wind:.8,  haz:2.5,react:.84,right:.93,taps:8.4,gap:.46,lunge:[.62,1.36],spd:1.15,grip:1.58,run:1.12,duo:.52,fake:.1, more:.14,bonus:.6,best:.7,mates:.28,tech:.45,lead:.18,team:.7,read:.45,learn:.65,slip:.74,know:.85,line:.14,hint:.45},
- {name:'Extreme hard',wind:.64, haz:3.9,react:.97,right:.98,taps:11,gap:.26, lunge:[.45,1],  spd:1.22,grip:2,   run:1.2,duo:.84,fake:.18,more:.2, bonus:.75,best:.82,mates:.2,tech:.65,lead:.26,team:1,read:.7,learn:1,slip:.55,know:1,line:.07,hint:9}
+ {name:'Hard',        wind:.8,  haz:2.5,react:.84,right:.93,taps:8.4,gap:.46,lunge:[.62,1.36],spd:1.15,grip:1.58,run:1.12,duo:.52,fake:.1, more:.14,bonus:.6,best:.7,mates:.28,tech:.45,lead:.18,team:.7,read:.45,learn:.65,slip:.69,pull:7.75,know:.85,line:.14,hint:.45},
+ {name:'Extreme hard',wind:.64, haz:3.9,react:.97,right:.98,taps:11,gap:.26, lunge:[.45,1],  spd:1.22,grip:2,   run:1.2,duo:.84,fake:.18,more:.2, bonus:.75,best:.82,mates:.2,tech:.65,lead:.26,team:1,read:.7,learn:1,slip:.51,pull:10.15,know:1,line:.07,hint:9}
 ];
 /* your own team-mates defend the same way at every level */
 const MATE={lead:.1,team:.45,read:.2,learn:.3};
@@ -512,7 +512,7 @@ class Match{
   const [kf,kd]=PILE[G.T.length];let lean=0;for(const p of this.active(1-this.turn))if(p.st!=='hold'&&p.st!=='down'&&hyp(p.x-r.x,p.z-r.z)<2.3)lean++;G.lean=lean;f+=lean*(G.T.length>1?3.2:1.2);
   if(this.isUserRaid()&&!this.o.two)f*=L.grip||1;if(this.led(1-this.turn))f*=1.05;if(this.turn&&G.T.length>1)f*=1+.1*this.chem;
   if(G.slip)f/=1+G.slip;G.v+=f*dt;
-  const userR=this.human(this.turn),aiR=(this.facing()?Math.max(L.taps,L.pull||0):L.taps)*(.85+.3*Math.sin(G.t*3));
+  const userR=this.human(this.turn),aiR=(this.facing()?L.pull||L.taps:L.taps)*(.85+.3*Math.sin(G.t*3));
   if(!userR)G.v-=(this.o.user?aiR*(1+(G.slip||0)):5)*(2+esc(r)*4.9)*kf*dt;
   if(this.o.user&&this.turn===0&&!this.o.two)G.v+=L.taps*.8*dt;else if(!this.o.user)G.v+=3*dt;
   G.v=cl(G.v,0,100);
