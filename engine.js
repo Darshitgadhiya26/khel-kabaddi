@@ -59,6 +59,8 @@ const HOLD={
 };
 /* how much a rival raider fights each of your holds. The chain has two men in it from the start, so he fights it hardest */
 const SLIP={ankle:[6,.35],block:[8,.45],chain:[24,1.5],dash:[0,.1]};
+/* shut in a corner by the far chain he has nowhere to twist to, so that chain holds much better */
+const TRAP=[[6,.72],[6,.87],[6,.96],[6,.92]];
 const as=n=>(HOLD[n]||MOVE[n]||{}).as||n;
 /* wind = how long a defender shows his move, haz = how often they attack, grip = how hard their hold is to break,
    run = how fast they cover, duo = chance a second man strikes as you land, fake = chance of a feint,
@@ -76,6 +78,13 @@ const MATE={lead:.1,team:.45,read:.2,learn:.3};
 /* Every player has four ratings: skill (skl when raiding, dfn when defending), speed (spd), agility (agi) and strength (pow).
    They run from about .4 to 1.2 in here and are shown as 1 to 99. */
 const TOP=1.19,show=x=>cl(Math.round(30+x*58),1,99),craft=p=>p.role==='raider'?p.skl:p.role==='allround'?(p.skl+p.dfn)/2:p.dfn;
+/* the seven places of a kabaddi defence, left to right as the men stand facing the raider, and which kinds are left when men are out */
+const SPOT=['Left corner','Left in','Left cover','Centre','Right cover','Right in','Right corner'],KIND=[[],['centre'],['corner','corner'],['corner','centre','corner'],['corner','cover','cover','corner'],['corner','cover','centre','cover','corner'],['corner','in','cover','cover','in','corner'],['corner','in','cover','centre','cover','in','corner']];
+/* what each place asks for: [skill, speed, agility, strength]. A man in the place he trained for is worth a little more there */
+const PW={corner:[.42,.12,.34,.12],in:[.36,.32,.18,.14],cover:[.36,.12,.1,.42],centre:[.34,.22,.24,.2]},OWN={corner:/corner/,cover:/cover/,in:/raider|allround/,centre:/raider|allround/};
+const placeR=(p,k)=>{const w=PW[k],b=p.base||p;return b.dfn*w[0]+b.spd*w[1]+b.agi*w[2]+b.pow*w[3]+(OWN[k].test(p.role)?.05:0)};
+/* the coach's own order: the best corners at the ends, then covers, the centre and the ins */
+const arrange=D=>{const K=KIND[D.length]||[],o=[],L=[...D];for(const k of['corner','cover','centre','in'])K.forEach((q,i)=>{if(q!==k)return;let b=0;L.forEach((p,j)=>{if(placeR(p,k)-(OWN[k].test(p.role)?0:.3)>placeR(L[b],k)-(OWN[k].test(L[b].role)?0:.3)+1e-6)b=j});o[i]=L.splice(b,1)[0]});return o};
 const four=p=>[craft(p),p.spd,p.agi,p.pow],raidR=p=>p.skl*.4+p.spd*.2+p.agi*.2+p.pow*.2,defR=p=>p.dfn*.42+p.pow*.28+p.agi*.18+p.spd*.12;
 /* 0 to 1: how good a man is at getting out of a hold: strength first, then skill and agility */
 const esc=p=>cl((p.pow*.5+p.skl*.32+p.agi*.18-.58)/.34,0,1),grade=e=>e>=.7?0:e>=.45?1:e>=.22?2:3;
@@ -96,7 +105,7 @@ class Match{
   this.P=[];
   this.bench=[0,1].map(t=>(o.teams[t].bench||o.teams[t].squad.slice(7)).map(b=>man(b)));this.subs=[5,5];this.to=[1,1];this.made=[0,0];
   for(let t=0;t<2;t++)for(let i=0;i<7;i++){
-   this.P.push({...man(o.teams[t].squad[i]),id:t*7+i,team:t,i,drive:0,on:true,x:0,z:0,vx:0,vz:0,yaw:t?0:Math.PI,act:null,st:'idle',cd:0,touched:false})}
+   this.P.push({...man(o.teams[t].squad[i]),slot:o.teams[t].squad[i].slot,id:t*7+i,team:t,i,drive:0,on:true,x:0,z:0,vx:0,vz:0,yaw:t?0:Math.PI,act:null,st:'idle',cd:0,touched:false})}
   this.P.concat(this.bench[0],this.bench[1]).forEach(p=>{p.miss=0;tire(p)});this.bondUp();
   this.ctrl={mx:0,mz:0,sprint:false};this.sel=null;this.t=0;this.lastLead=0;
   this.first=R()<.5?0:1;if(this.o.firstRaid!=null)this.first=this.o.firstRaid;
@@ -133,9 +142,10 @@ class Match{
  }
  formation(set){
   const dt=1-this.turn,D=this.active(dt),A=this.active(this.turn).filter(p=>p!==this.raider);
-  // corners hold the ends, covers stand inside them, the rest fill the middle
-  {const rk={corner:0,cover:1},L=[],Q=[];[...D].sort((a,b)=>(rk[a.role]??2)-(rk[b.role]??2)||a.i-b.i).forEach((p,i)=>i%2?Q.unshift(p):L.push(p));D.splice(0,D.length,...L,...Q)}
-  D.forEach((p,k)=>{const s=this.slot(k,D.length,dt);p.hx=s.x;p.hz=s.z;p.k=k});
+  // your own order if you set one, else the coach's. When men are out the others close up in the same order
+  {const q=D.every(p=>p.slot!=null)?[...D].sort((a,b)=>a.slot-b.slot):arrange(D);D.splice(0,D.length,...q)}this.unlink();
+  // the rivals stand facing us, so their left is on our right
+  const Kd=KIND[D.length];D.forEach((p,k)=>{const s=this.slot(k,D.length,dt);p.hx=dt?-s.x:s.x;p.hz=s.z;p.k=k;p.pl=Kd[k];p.pq=cl(placeR(p,p.pl)-defR(p.base)-.05,-.1,.1)});
   A.forEach((p,k)=>{const n=A.length;p.hx=n>1?(k/(n-1)*2-1)*3.6:0;p.hz=this.side(this.turn)*(4.3+(k%2)*.9)});
   this.raider.hx=0;this.raider.hz=this.side(this.turn)*1.1;
  }
@@ -211,7 +221,7 @@ class Match{
   this.maxd=0;this.baulk=false;this.bonus=false;this.touches=[];this.G=null;this.gcd=1.2;this.duo=null;this.flags={};this.taps=0;this.ev=0;this.raider.cb=0;this.raider.ct=9;this.close=null;if(this.so)this.so.used[t].push(this.raider);
   this.nDef=this.active(1-t).length;this.stat[t].raids++;
   this.ai={t:0,ph:R()*6,mode:'probe',next:1+R(),bonusTry:this.nDef>=6&&R()<(this.o.user?this.L.bonus:.4),tc:0,more:false,seen:{}};
-  if(this.human(1-t)){const D=this.active(1-t);this.sel=D[Math.floor(D.length/2)]}else this.sel=null;
+  if(this.human(1-t)){const D=this.active(1-t);this.sel=D.find(p=>p.k===D.length>>1)||D[0]}else this.sel=null;
   this.on('raid',{raider:this.raider,dod:this.dod,user:this.isUserRaid()});
  }
  depth(p){return p.z*this.s}
@@ -225,6 +235,7 @@ class Match{
   if(name==='switch'){this.switchSel();return true}
   // a tap for a man who is on the mat goes to the nearest one who can strike
   if(this.sel.st==='down'||this.sel.cd>.5&&!this.sel.act){const r=this.raider,q=this.active(who).filter(p=>p!==this.sel&&p.st==='idle'&&!p.act&&p.cd<=0).sort((a,b)=>hyp(a.x-r.x,a.z-r.z)-hyp(b.x-r.x,b.z-r.z))[0];if(q&&hyp(q.x-r.x,q.z-r.z)<3.6){this.sel=q;this.on('switch',{p:q})}}
+  if(name==='chain'&&this.callChain())return true;
   if(!this.attack(this.sel,name,.55))return false;if(this.facing()){const k=as(name);this.hb[k]=(this.hb[k]||0)+1}
   // a man who knows you well times his own strike off yours
   if(who===0&&!this.duo&&R()<.75*this.chem)this.duo={t:.42+R()*.25,beat:HOLD[this.sel.act.n].beat};return true;
@@ -293,7 +304,7 @@ class Match{
   const h=HOLD[n];if(!h||p.act||p.st!=='idle'||p.cd>0)return false;
   const r=this.raider,room=p.z*this.s-C.LINE,to=(p.z-r.z)*this.s/(hyp(p.x-r.x,p.z-r.z)||1);
   if(as(n)==='ankle'&&to>.25&&room<1.25*to)n=n==='snap'?'wall':'block';
-  if(n==='chain'){let q=null,b=2.6;for(const o of this.active(p.team))if(o!==p&&!o.act&&o.st==='idle'&&o!==this.sel){const d=hyp(o.x-p.x,o.z-p.z);if(d<b){b=d;q=o}}
+  if(n==='chain'){let q=null,b=2.6;for(const o of this.active(p.team))if(o!==p&&!o.act&&o.st==='idle'&&(o!==this.sel||this.sw&&p===this.sw.a&&o===this.sw.b)){const d=hyp(o.x-p.x,o.z-p.z);if(d<b){b=d;q=o}}
    if(!q)n='block';else{q.act={n:'chain',b:'chain',t:0,w:HOLD.chain.w*ws,ph:'wind',mate:p}}}
   const sure=!!(HOLD[n].as&&this.human(p.team));
   if(n==='net')for(const o of this.active(p.team))if(o!==p&&!o.act&&o.st==='idle'&&hyp(o.x-r.x,o.z-r.z)<3.4)o.act={n:'net',b:'chain',t:0,w:HOLD.net.w*ws*1.1,ph:'wind',mate:p,grp:p,sure};
@@ -383,6 +394,16 @@ class Match{
    if(!this.low(p)&&p.act){if(p.st==='idle'&&!this.o.train&&(p.act.ph==='go'||p.act.t>.12))this.grab(p,p.act.n);return}
    if(p.st!=='idle')continue;a.hit=1;p.mg=.3;if(p.act)p.act=null;p.bent=Math.max(p.bent||0,.3);p.cd=Math.max(p.cd,.6);this.touch(p,'frog');return}}
  touch(p,how){if(p.touched)return;p.touched=true;p.tt=this.t;p.th=how;this.touches.push(p);this.spot('touch',p.x,p.z);this.charge(this.turn,20);this.raider.use[how==='drive'?3:how==='run'?1:how==='frog'?2:0]+=1;this.on('touch',{p,how,n:this.touches.length,raider:this.raider})}
+ unlink(){if(this.sw){this.sw.a.ln=this.sw.b.ln=null;this.sw=null}this.swc=.35}
+ /* The far chain. When the raider goes into one corner, the corner from the other side and the man beside him join hands,
+    come round behind him and shut the way home. Your men know it at every level, rivals learn it with the level */
+ swing(dt,r,D,I,ai,d){
+  const X=r.x+r.vx*.3,run=r.vz*this.s<-1.6;let S=this.sw;
+  if(S&&(X*S.side<(S.rdy?.2:.75)||d<.45||run&&!S.rdy&&!S.call&&S.a.z*this.s>r.z*this.s+.1&&hyp(S.a.x-r.x,S.a.z-r.z)>1.9||!S.a.on||!S.b.on||S.a.st==='down'||S.b.st==='down')){this.unlink();S=null;this.swc=.6}
+  if(!S){this.swc-=dt;if(!this.o.train&&D.length>2&&this.swc<=0&&!run&&d>1.9&&Math.abs(X)>1.9&&R()<dt*(ai?I.team*2.6:9)){const side=Math.sign(X),L=D.filter(p=>p.st==='idle').sort((a,b)=>(a.hx-b.hx)*side),u=L.indexOf(this.sel);if(u>0)L.splice(u,1);if(L.length>1){S=this.sw={side,a:L[0],b:L[1],t:0,rdy:false,call:0};this.on('swing',{p:L[0],q:L[1],side,mine:!ai})}}if(!S)return}
+  S.t+=dt;S.call=Math.max(0,S.call-dt);const{a,b}=S,da=hyp(a.x-r.x,a.z-r.z),l=hyp(a.x-b.x,a.z-b.z),ok=a.st==='idle'&&b.st==='idle'&&!a.act&&!b.act&&l<1.75;a.ln=ok?b:null;b.ln=ok?a:null;S.rdy=ok&&da<HOLD.chain.range*1.12&&a.cd<=0}
+ /* you press Chain while they are still on their way: they run, and strike as soon as they reach him */
+ callChain(){const S=this.sw;if(!S||S.a===this.sel||S.a.act||hyp(this.sel.x-this.raider.x,this.sel.z-this.raider.z)<HOLD.chain.range*.8&&!S.rdy)return false;S.call=1.7;return true}
  /* ---- defenders ---- */
  defenders(dt){
   const r=this.raider,t=1-this.turn,D=this.active(t),s=this.s,L=this.L,d=this.depth(r);
@@ -397,6 +418,7 @@ class Match{
   const ra=r.act,rep=ra?I.learn*cl((this.seen(r.team,PLAIN[ra.n]&&ra.n!=='frog'?ra.n:as(ra.n))-.24)*2.6,0,1):0,exposed=ra&&MOVE[ra.n].reach&&ra.t>MOVE[ra.n].a1?2.6+rep*5:rep>0&&ra&&ra.t>.1?1+rep*3:1,away=Math.cos(r.yaw)*s<-.2?1.7:1;
   // where he will be in a moment, who is closest to him, and which side he likes
   const px=r.x+r.vx*I.lead,pz=r.z+r.vz*I.lead,pd=pz*s,lean=mem.side*s*I.learn*.5;let first=null,fd=9;for(const p of D){if(p.st==='down')continue;const q=hyp(p.x-px,p.z-pz);if(q<fd){fd=q;first=p}}
+  this.swing(dt,r,D,I,ai,d);const S=this.sw;
   for(const p of D){
    p.cd-=dt;const dx=r.x-p.x,dz=r.z-p.z,dist=hyp(dx,dz)||.01,user=p===this.sel;
    if(p.st==='down'){p.dn-=dt;this.steer(p,0,0,dt,7);this.move(p,dt);if(p.dn<=0)p.st='idle';this.fence(p);continue}
@@ -407,6 +429,11 @@ class Match{
    else{
     let tx,tz,sp;
     if(this.o.train){tx=p.hx;tz=p.hz;sp=2.4;if(this.o.still){sp=2.4}}
+    else if(S&&(p===S.a||p===S.b)){ // hand in hand: the corner nearer the midline, his partner on the inside
+     const go=S.call>0||exposed>1||away>1||S.t>1,g=go?.95:1.5,A=p===S.a;
+     if(!A&&S.a===this.sel){const l=dist||1;tx=S.a.x-S.side*.55;tz=S.a.z+s*.85}
+     else{const w=cl(dist/5.4-.22,.1,.7);tx=r.x+r.vx*w-S.side*g*(A?.8:.98);tz=r.z+r.vz*w+s*g*(A?-.6:.42)} // to where he will be
+     tz=s*cl(tz*s,C.LINE+.25,6.1);sp=(ai?3.3+1.3*tm:5.2+.5*this.chem)+(S.call>0?1.1:0)}
     else if(chase){const u=D.length>1?p.k/(D.length-1)*2-1:0;const cut=I.lead*2.2;tx=r.x+r.vx*cut+u*1.25;tz=r.z+r.vz*cut-s*(1.15-Math.abs(u)*.5);sp=4.3}
     else{
      const u=D.length>1?p.k/(D.length-1)*2-1:0;tx=p.hx+px*.16+lean;let dep=Math.abs(p.hz);
@@ -420,14 +447,17 @@ class Match{
     if(p.back>0){p.back-=dt;tx=p.x-dx/dist*1.6;tz=p.z-dz/dist*1.6;sp=4.4+p.agi}
     const ex=tx-p.x,ez=tz-p.z,e=hyp(ex,ez);const v=e>.06?Math.min(sp*(.74+p.spd*.385)*(ai?L.run||1:1),e*5):0;if(e>1e-3){vx=ex/e*v;vz=ez/e*v}
     // --- decide to attack
-    if(!this.o.train&&this.gcd<=0&&p.cd<=0&&d>.7){
-     const H=p.role==='corner'?[['ankle',.66],['block',.2],['dash',.14]]:p.role==='cover'?[['chain',.42],['dash',.36],['ankle',.22]]:[['block',.4],['ankle',.35],['dash',.25]];
+    if(S&&p===S.a&&!user&&(S.rdy||S.call>0||!chase)){ // the chain closes
+     const h=S.call>0?60:(ai?L.haz*.24*(.4+.6*tm):2.6+.9*this.chem)*exposed*away*(chase?1.5:1);if(S.rdy&&(this.gcd<=0||S.call>0)&&R()<h*dt&&this.attack(p,'chain',S.call>0?.6:wind)){this.gcd=ai?L.gap:.8;if(S.call>0){S.call=0;this.sel=p;this.on('switch',{p})}}}
+    else if(S&&p===S.b&&!user&&(S.rdy||S.call>0||!chase));
+    else if(!this.o.train&&this.gcd<=0&&p.cd<=0&&d>.7){
+     const H=p.pl==='corner'?[['ankle',.66],['block',.2],['dash',.14]]:p.pl==='cover'?[['chain',.42],['dash',.36],['ankle',.22]]:[['block',.4],['ankle',.35],['dash',.25]];
      if(p.star&&!user&&this.canStar(p)&&dist<HOLD[p.star].range*.85&&(chase||d>2.4)&&R()<dt*2.2&&this.useStar(p)){this.gcd=L.gap;continue}
      // holds he keeps getting out of are used less, and nobody shoulder-charges a man in the air
      const W=H.map(([k,w])=>w*Math.max(.08,1-I.learn*this.habit(this.turn,HOLD[k].beat)*1.25)*(k==='dash'&&ra&&/jump|frog/.test(as(ra.n))?0:1));let q=R()*W.reduce((a,b)=>a+b,0),n=H[0][0];for(let i=0;i<H.length;i++){if(q<W[i]){n=H[i][0];break}q-=W[i]}
      const rng=HOLD[n].range*.9;
      if(dist<rng){let mate=0;for(const o of D)if(o!==p&&o.st==='idle'&&hyp(o.x-r.x,o.z-r.z)<2.5)mate++;const back=D.some(o=>o!==p&&this.depth(o)<d-.1&&hyp(o.x-r.x,o.z-r.z)<2.6),co=1+tm*((mate?mate>1?.3:.12:-.42)+(back?.22:0)); // strike together, not alone
-      const h=co*aiSkill*(.66+p.dfn*.42)*exposed*away*(chase?3:1)*(d>4?1.4:1)*(dist<1.2?1.5:1);if(R()<h*dt*.95){if(this.attack(p,n,wind)){this.gcd=(ai?L.gap:1)*(chase?.4:1);if(ai&&this.o.user){const w=R();if(w<L.fake&&p.act.b!=='chain')p.act.fake=1;else if(w<L.fake+L.duo+I.learn*Math.max(0,this.habit(this.turn,HOLD[p.act.n].beat)-.4))this.duo={t:.42+R()*.35,beat:HOLD[p.act.n].beat}}else if(!ai&&R()<(t===0?.08+.4*this.chem:.08)*tm)this.duo={t:.5+R()*.3,beat:HOLD[p.act.n].beat}}}}
+      const h=co*aiSkill*(.66+p.dfn*.42)*(1+(p.pq||0)*3)*exposed*away*(chase?3:1)*(d>4?1.4:1)*(dist<1.2?1.5:1);if(R()<h*dt*.95){if(this.attack(p,n,wind)){this.gcd=(ai?L.gap:1)*(chase?.4:1);if(ai&&this.o.user){const w=R();if(w<L.fake&&p.act.b!=='chain')p.act.fake=1;else if(w<L.fake+L.duo+I.learn*Math.max(0,this.habit(this.turn,HOLD[p.act.n].beat)-.4))this.duo={t:.42+R()*.35,beat:HOLD[p.act.n].beat}}else if(!ai&&R()<(t===0?.08+.4*this.chem:.08)*tm)this.duo={t:.5+R()*.3,beat:HOLD[p.act.n].beat}}}}
     }
    }
    this.steer(p,vx,vz,dt,5.5+p.agi*4.4);this.move(p,dt);this.face(p,Math.atan2(dx,dz),dt,9);
@@ -460,7 +490,7 @@ class Match{
    // a strike that has been slipped goes past his side, not through him
    if(a.ev&&a.b!=='ankle'&&!(r.act&&/jump|frog/.test(as(r.act.n))))this.apart(p,r,.5,1);this.fence(p);
    const d=hyp(r.x-p.x,r.z-p.z);
-   if(d<H.reach*(.74+p.dfn*.32)&&!r.push){const m=r.act&&MOVE[r.act.n];
+   if(d<H.reach*(.74+p.dfn*.32)*(1+(p.pq||0)*1.7)&&!r.push){const m=r.act&&MOVE[r.act.n];
     if(r.drive>0&&!a.sure)a.ev=1;
     else if(m&&m.iv&&m.iv[a.n]&&!(a.sure&&!m.as)&&r.act.t>=m.i0&&r.act.t<=m.i1+Math.max(0,r.agi-.6)*.22){if(!a.ev){a.ev=1;this.ev++;this.stat[r.team].ok++;this.charge(r.team,20);r.use[2]+=1.2;this.on('evade',{p,raider:r,how:r.act.b,star:!!m.as})}}
     else if(!a.ev){
@@ -491,9 +521,9 @@ class Match{
   const mr=this.mass(r),mt=this.mass(p),H=H0,close=H.spd*.85-(r.vx*nx+r.vz*nz)/l,J=mr*mt/(mr+mt)*Math.max(0,close);
   // momentum is shared by the locked pair
   const tx=nx/l*H.spd*.55,tz=nz/l*H.spd*.55;r.vx=(mr*r.vx+mt*tx)/(mr+mt);r.vz=(mr*r.vz+mt*tz)/(mr+mt);
-  this.G={v:46+(back?7:0)+(n==='chain'?7:0)+(big?12:0)+9-esc(r)*25+(p.dfn*.5+p.pow*.5-.79)*26+cl((J-190)*.05,-7,9)+off,T:[p],t:0,lead:p,ai:0,J};p.ang=Math.atan2(-nx,-nz);
+  this.G={v:46+(back?7:0)+(n==='chain'?7:0)+(big?12:0)+(p.pq||0)*220+9-esc(r)*25+(p.dfn*.5+p.pow*.5-.79)*26+cl((J-190)*.05,-7,9)+off,T:[p],t:0,lead:p,ai:0,J};p.ang=Math.atan2(-nx,-nz);
   // a rival raider fights your hold harder on the higher levels, and harder still if he has felt it all match
-  if(this.facing()){const q=SLIP[n],L=this.L;this.G.slip=q[1]*L.slip;this.G.v=Math.max(12,this.G.v-q[0]*L.slip-this.stale(n)*9*L.know)}
+  if(this.facing()){const S=this.sw,trap=n==='chain'&&S&&(p===S.a||p===S.b)?TRAP[this.o.level]:null,q=trap||SLIP[n],L=this.L;if(trap)this.on('trap',{p});this.G.slip=q[1]*L.slip;this.G.v=Math.max(12,this.G.v-q[0]*L.slip-this.stale(n)*9*L.know)}
   if(!p.touched){p.touched=true;this.touches.push(p);p.byGrab=true}
   for(const o of this.active(p.team))if(o!==p&&o.act){if(o.act.mate===p||grp&&(o.act.grp===grp||o===grp)||o.act.ph==='go'&&hyp(o.x-r.x,o.z-r.z)<1.2)this.join(o,true);else o.act=null}
   this.phase='struggle';this.on('hold',{p,n,raider:r,J,star:big});
@@ -685,5 +715,5 @@ class Match{
   return{mx,mz,sprint:sp};
  }
 }
-root.KE={PLAIN,esc,grade,show,craft,four,raidR,defR,TOP,SEAT,Match,C,MOVE,HOLD,LEVEL,STAR,as,wrap};
+root.KE={TRAP,SPOT,KIND,PW,OWN,placeR,arrange,PLAIN,esc,grade,show,craft,four,raidR,defR,TOP,SEAT,Match,C,MOVE,HOLD,LEVEL,STAR,as,wrap};
 })(typeof window!=='undefined'?window:globalThis);

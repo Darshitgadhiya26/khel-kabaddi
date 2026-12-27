@@ -382,6 +382,8 @@ function target(p,m,time,fig){
   if(guard){o.set(isR?POSE.raid:(p.k%2&&m.o&&!m.o.train?POSE.chain:POSE.def));o[O.hip]+=wob*.03;o[O.aL+1]+=wob*.07;o[O.aR+1]-=wob*.07;o[O.up]=.012+.012*Math.sin(time*5.2+p.id);if(isR){o[O.fR]+=Math.sin(time*3.1)*.3;o[O.fL+1]+=Math.cos(time*2.7)*.26}
    const q=isR?m.near(p):m.raider;if(q){fig.lookOn=true;fig.lkx=q.x;fig.lkz=q.z}}
   else{o.set(stand);o[O.sp]+=wob*.02;if(p.fit<.4&&sp<.3&&p.on&&!(p.hx-p.x>.5))o.set(POSE.rest);else if(p.team!=null&&(p.id*3)%4===1&&sp<.3)o.set(POSE.fold)}
+  // hand in hand with the man beside him
+  if(guard&&p.ln&&!a){const y=KE.wrap(Math.atan2(p.ln.x-p.x,p.ln.z-p.z)-p.yaw),s0=Math.sin(y),c0=Math.cos(y),l=s0>=0?0:6;for(const b of[O.aL+l,O.fL+l]){o[b]=s0*.92;o[b+1]=b===O.aL+l?-.34:-.12;o[b+2]=c0*.92}fig.upT=1;k=13}
   // chest and shoulders work harder as he tires, and he carries himself the way he feels
   const tr=p.fit==null?0:1-p.fit,br=Math.sin(time*(1.7+2.6*tr)+p.id*2.1);o[O.sp]+=br*(.014+.045*tr);o[O.hd]-=br*(.008+.03*tr);o[O.aL+1]+=br*(.01+.03*tr);o[O.aR+1]+=br*(.01+.03*tr);if(p.cf){o[O.sp]-=p.cf*.06;o[O.hd]-=p.cf*(guard?.04:.12)}
  }

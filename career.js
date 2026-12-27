@@ -43,14 +43,20 @@ const K=window.CAREER={d:fresh(),now:()=>new Date(),COST,NEED,NM,TRO,MATS,GIFT,P
  squad(T){const c=K.d.clubs[T.id];if(!c)return T;const up=(v,l)=>Math.min(Math.max(v,KE.TOP),v+l*STEP),used=new Set(T.squad.filter((p,i)=>c.sign[i]==null).map(p=>p.num));
   return{...T,squad:T.squad.map((q,i)=>{let p=q;const s=c.sign[i];if(s!=null&&MARKET[s]&&K.d.stars.includes(s)){const m=MARKET[s];let n=m.num;while(used.has(n))n=(n+1)%100;used.add(n);p={...m,i,num:n,sid:s}}else if(c.con&&c.con[i]){const m=c.con[i].p;let n=m.num;while(T.squad.some((o,j)=>j!==i&&o.num===n)||used.has(n)&&n!==q.num)n=(n+1)%100;used.add(n);p={...m,i,num:n,con:true}}const l=(K.rec(T.id,i)||c.g[i]).l;return{...p,skl:up(p.skl,l[0]),dfn:up(p.dfn,l[0]),spd:up(p.spd,l[1]),agi:up(p.agi,l[2]),pow:up(p.pow,l[3])}})}},
  xi(id){const c=K.d.clubs[id];return c?c.xi:XI},
+ /* who stands where in defence, left to right: your own order, or the coach's until you change something */
+ okPos(p,x){return Array.isArray(p)&&p.length===7&&new Set(p).size===7&&p.every(i=>x.includes(i))},
+ ownPos(id){const c=K.d.clubs[id];return !!(c&&K.okPos(c.pos,c.xi))},
+ pos(T){const x=K.xi(T.id),S=K.squad(T).squad;return K.ownPos(T.id)?[...K.d.clubs[T.id].pos]:KE.arrange(x.map(i=>S[i])).map(p=>p.i)},
+ seat(T,a,b){const p=K.pos(T),i=p.indexOf(a),j=p.indexOf(b);if(i<0||j<0)return;p[i]=b;p[j]=a;K.club(T.id).pos=p;K.save()},
+ autoPos(id){delete K.club(id).pos;K.save()},
  /* the captain: whoever you choose, else the club's star */
  cap(T){const c=K.d.clubs[T.id];return c&&c.cap!=null&&c.cap<NP?c.cap:T.star?T.star.i:0},
  setCap(id,i){K.club(id).cap=i;K.save()},
- swap(id,a,b){const x=K.club(id).xi,i=x.indexOf(a),j=x.indexOf(b);if(i<0===j<0){if(i>=0){x[i]=b;x[j]=a}}else if(i>=0)x[i]=b;else x[j]=a;K.save()},
+ swap(id,a,b){const x=K.club(id).xi,i=x.indexOf(a),j=x.indexOf(b),q=K.ownPos(id)?K.club(id).pos:null;if(q&&i<0!==j<0){const o=i<0?b:a,n=i<0?a:b;q[q.indexOf(o)]=n}if(i<0===j<0){if(i>=0){x[i]=b;x[j]=a}}else if(i>=0)x[i]=b;else x[j]=a;K.save()},
  /* the strongest seven: two raiders at least, then whoever is best at his job */
- best(T){const S=K.squad(T).squad,v=p=>Math.max(KE.raidR(p)*(p.role==='raider'||p.role==='allround'?1:.9),KE.defR(p)*(p.role==='raider'?.9:1)),so=[...S].sort((a,b)=>v(b)-v(a)),ra=S.filter(p=>p.role==='raider').sort((a,b)=>KE.raidR(b)-KE.raidR(a)).slice(0,2),out=[...ra];for(const p of so)if(out.length<7&&!out.includes(p))out.push(p);K.club(T.id).xi=out.map(p=>p.i).sort((a,b)=>a-b);K.save()},
+ best(T){const S=K.squad(T).squad,v=p=>Math.max(KE.raidR(p)*(p.role==='raider'||p.role==='allround'?1:.9),KE.defR(p)*(p.role==='raider'?.9:1)),so=[...S].sort((a,b)=>v(b)-v(a)),ra=S.filter(p=>p.role==='raider').sort((a,b)=>KE.raidR(b)-KE.raidR(a)).slice(0,2),out=[...ra];for(const p of so)if(out.length<7&&!out.includes(p))out.push(p);K.club(T.id).xi=out.map(p=>p.i).sort((a,b)=>a-b);delete K.club(T.id).pos;K.save()},
  field(T,xi=XI){return{...T,squad:xi.map(i=>T.squad[i]),bench:ALL.filter(i=>!xi.includes(i)).map(i=>T.squad[i])}},
- mine(T){const F=K.field(K.squad(T),K.xi(T.id)),me=p=>({...p,pid:K.pid(T.id,p.i),cf:K.mood(T.id,p.i)});return{...F,squad:F.squad.map(me),bench:F.bench.map(me),cap:K.cap(T),...K.sleeves(T.id),pairs:K.pairs(T.id)}},
+ mine(T){const F=K.field(K.squad(T),K.xi(T.id)),W=K.ownPos(T.id)?K.pos(T):null,me=p=>({...p,...(W&&W.includes(p.i)?{slot:W.indexOf(p.i)}:{}),pid:K.pid(T.id,p.i),cf:K.mood(T.id,p.i)});return{...F,squad:F.squad.map(me),bench:F.bench.map(me),cap:K.cap(T),...K.sleeves(T.id),pairs:K.pairs(T.id)}},
  /* ---- chemistry and confidence. ch counts the matches two men have shared, cf is how sure of himself a man is.
     Both belong to the man, not the shirt, so a new signing starts fresh. Old saves simply have neither */
  pid(id,i){const c=K.d.clubs[id],s=c&&c.sign[i];return s!=null&&K.d.stars.includes(s)?'s'+s:c&&c.con&&c.con[i]?'c'+c.con[i].p.name:'p'+i},
