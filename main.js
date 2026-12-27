@@ -24,7 +24,7 @@ const wait=()=>new Promise(r=>{let d=0;const f=()=>{if(!d){d=1;r()}};requestAnim
 const prog=async(t,v)=>{$('#lt').textContent=t;$('#lb').style.setProperty('--v',v+'%');await wait()};
 async function boot(){
  if(!window.THREE){$('#lt').textContent='The 3D engine did not load. Check your connection and reload the page.';return}
- try{ren=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true,powerPreference:'high-performance'})}catch(e){$('#lt').textContent='This browser cannot show 3D graphics (WebGL is off). Try another browser.';return}
+ try{ren=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true,powerPreference:'high-performance'})}catch(e){$('#lt').textContent='This browser cannot show 3D graphics (WebGL is off). Try another browser.';return}guard();
  ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=.98;ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;ren.setClearColor('#16060f');
  scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(50,1,.1,90);prMax=hi?Math.min(devicePixelRatio||1,2):Math.min(devicePixelRatio||1,1.6);
  await prog('Rolling out the mat',14);try{await Promise.race([Promise.all([document.fonts.load('700 40px Teko'),document.fonts.load('600 40px Teko')]),new Promise(r=>setTimeout(r,2500))])}catch(e){}
@@ -36,7 +36,7 @@ async function boot(){
  for(let t=0;t<2;t++){const f=new FIG.Figure(geo,env,true),s=t?-1:1;scene.add(f.root);cos.push({f,t,s,p:{id:23+t,x:CX,z:s*2.6,vx:0,vz:0,yaw:Math.PI/2,st:'fold',cel:null,act:null},u:0})}
  {const g2=hi?LODS[1]:far;for(let t=0;t<2;t++)subF.push([...Array(hi?5:3)].map((_,k)=>{const f=new FIG.Figure(g2,env,false),s=t?-1:1;scene.add(f.root);return{f,p:{id:40+t*5+k,team:null,x:-KE.SEAT.x,z:s*(KE.SEAT.z+k*KE.SEAT.gap),vx:0,vz:0,yaw:-Math.PI/2,st:'sit',act:null}}}))}
  vcam=new THREE.PerspectiveCamera(24,2.48,.1,90);benches();markers();
- await prog('Switching on the floodlights',88);bind();size();addEventListener('resize',size);demo();ren.compile(scene,cam);{const f=figs[0];f.fd=.5;f.seen(true,.001);ren.compile(scene,cam);f.seen(true,1,true)}try{vcam.position.set(10,4.6,0);vcam.lookAt(0,.5,0);arena.shoot(ren,vcam)}catch(e){G.noVid=true}
+ await prog('Switching on the floodlights',88);bind();size();addEventListener('resize',size);demo();if(lite())arena.key.castShadow=false;ren.compile(scene,cam);{const f=figs[0];f.fd=.5;f.seen(true,.001);ren.compile(scene,cam);f.seen(true,1,true)}try{vcam.position.set(10,4.6,0);vcam.lookAt(0,.5,0);arena.shoot(ren,vcam)}catch(e){G.noVid=true}
  SND.set({voice:cfg.voice,sfx:cfg.sfx,music:cfg.music});SND.onLine=caption;applyCfg();
  SND.mute('site',CG.muted);CG.onMute=v=>SND.mute('site',v);CG.late=v=>{SND.mute('ad',v);if(v)pause(true)};for(const n of['touchend','click','keydown'])addEventListener(n,()=>SND.wake(),{passive:true});
  try{const k=navigator.keyboard&&await navigator.keyboard.getLayoutMap();if(k)k.forEach((v,c)=>{if(/^[a-z]$/i.test(v))KL[c]=v.toUpperCase()})}catch(e){}LES=lessons();
@@ -51,7 +51,7 @@ function benches(){const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:
   const z=s*(S.z+S.gap*3),m=M('#e2472f');bnch.push(m);box(.46,.08,l,seat,S.x,.4,z);box(.3,.36,l-.4,leg,S.x,.18,z);box(.07,.5,l,m,S.x-.27,.68,z);box(.075,.07,l,seat,S.x-.27,.96,z);
   // water box at the end of each bench
   box(.42,.34,.5,M('#2f7fb0'),S.x+.02,.17,s*(S.z+S.gap*6+.78));box(.44,.06,.52,seat,S.x+.02,.36,s*(S.z+S.gap*6+.78))}}
-function size(){W=innerWidth;H=innerHeight;port=H>W;if(arena)arena.nar=port;ren.setPixelRatio(G.pr||prMax);ren.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()}
+let szK='';function size(){const k=[innerWidth,innerHeight,G.pr||prMax].join();if(k===szK)return;szK=k;W=innerWidth;H=innerHeight;port=H>W;if(arena)arena.nar=port;ren.setPixelRatio(G.pr||prMax);ren.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()}
 
 /* ---------- floor markers and particles ---------- */
 let ringS,ringR,arcs=[],dust,reach,ringB,rbT=0;
@@ -77,7 +77,7 @@ function dress(A,B){[A,B].forEach((T,t)=>{T.squad.slice(0,7).forEach((p,i)=>wear
  const k=[A.id,B.id,A.a,B.a,A.b,B.b,A.tag,B.tag,A.name,B.name].join('|');if(k!==dressed){dressed=k;arena.fans(A,B)}}
 function seats(t,T,L){subF[t].forEach((o,k)=>{const p=L[k];if(p&&o.f.wk!==who(T,p)&&!o.go)later.push([o,T,p])})}
 function newMatch(o){
- const A=o.teams[0],B=o.teams[1];dress(A,B);buf.length=0;if(G.rep){G.rep=null;$('#rep').classList.add('hide');$('#tags').classList.remove('hide')}G.repAt=0;G.eye=G.slow=G.hit=G.shake=0;
+ const A=o.teams[0],B=o.teams[1];dress(A,B);buf.length=0;if(G.rep){G.rep=null;$('#rep').classList.add('hide');$('#tags').classList.remove('hide')}G.repAt=0;G.cap=0;G.eye=G.slow=G.hit=G.shake=0;
  G.m=new KE.Match(Object.assign({emit:(n,e)=>G.on&&G.on(n,e)},o));
  G.m.step(0);if(G.m.phase!=='walk')G.m.P.forEach(p=>{if(p.on){p.x=p.hx||0;p.z=p.hz||0}});if(arena.trophy)arena.trophy.visible=false;G.snap=true;board();return G.m}
 function demo(){G.on=(n,e)=>{if(n==='end'&&(e.pts||e.dpts)){excite(.8);if(e.dpts)puff(e.raider.x,e.raider.z,10)}if(n==='half')G.m.resume();if(n==='full')demo()};const nT=TEAMS.length,a=Math.floor(R()*nT);newMatch({teams:[TEAMS[pickd.a],TEAMS[pickd.a===a?(a+3)%nT:a]],user:false,level:1,half:200});G.mode='menu'}
@@ -178,7 +178,7 @@ function onEnd(e){
 const buf=[];
 function record(){const l=buf[buf.length-1];if(l&&G.time-l.t<.03)return;buf.push({t:G.time,f:figs.map(f=>{const a=f.save();a[74]=f.vis?1:0;return a})});while(buf.length&&G.time-buf[0].t>8)buf.shift()}
 /* replays play on the stadium screen: first the broadcast camera, then a closer look at the finish from another place */
-function startReplay(){if(G.rvw)return startReview();const t1=G.endT+.55,t0=Math.max(buf[0].t,G.endT-2.5);if(t1-t0<.8){G.m.wait=false;return}const V=['low','top','end','rail'];let v;do v=V[Math.floor(R()*4)];while(v===G.repV);G.repV=v;
+function startReplay(){if(buf.length<3){const f=G.rvw;G.rvw=null;G.m.wait=false;if(f)f();return}if(G.rvw)return startReview();const t1=G.endT+.55,t0=Math.max(buf[0].t,G.endT-2.5);if(t1-t0<.8){G.m.wait=false;return}const V=['low','top','end','rail'];let v;do v=V[Math.floor(R()*4)];while(v===G.repV);G.repV=v;
  G.repN=(G.repN||0)+1;G.rep={t:t0,t0,t1,i:0,v:'cast',side:R()<.5?-1:1,sp:.72,full:1,next:{t:Math.max(t0,G.endT-1.15),v,sp:.4,full:1},age:0};G.vt=9;TALK.replay();repOn('Replay','');$('#rep').className='cl'}
 function repOn(t,q){G.cut=true;$('#rep').className='';$('#rep b').textContent=t;$('#rep em').innerHTML=q;$('#hud').classList.add('hide');$('#ctl').classList.add('hide');$('#tags').classList.add('hide');$('#toast').classList.remove('on')}
 /* a video review: once on the big screen, then full screen and very slow with a ring on the spot, then the answer */
@@ -196,11 +196,15 @@ function spotCam(c){const p=G.rep,v=p.rv,a=buf[p.i],b=buf[Math.min(p.i+1,buf.len
  const w={x:cl(x+nx*p.sd*D,-7,7),y:d?1.5:.8,z:z+nz*p.sd*D,tx:x,ty:d?.92:.35,tz:z},kk=1-Math.exp(-Math.min(.1,p.age-(p.la==null?p.age:p.la))*5);p.la=p.age;p.cp=p.cp||w;for(const k in w)p.cp[k]+=(w[k]-p.cp[k])*kk;const o=p.cp;c.position.set(o.x,o.y,o.z);c.fov=port?54:42;c.updateProjectionMatrix();c.lookAt(o.tx,o.ty,o.tz);
  if(!spotM){spotM=new THREE.Mesh(new THREE.RingGeometry(.27,.31,48),new THREE.MeshBasicMaterial({color:'#fff6ea',transparent:true,depthTest:false,depthWrite:false,toneMapped:false,fog:false}));spotM.renderOrder=9;scene.add(spotM)}
  spotM.visible=true;spotM.position.set(x,y,z);if(d)spotM.quaternion.copy(c.quaternion);else spotM.rotation.set(-Math.PI/2,0,0);spotM.scale.setScalar(p.said?1.15:1.25+Math.sin(p.age*7)*.12);spotM.material.color.set(p.said?(v.yes?'#5dff9b':'#ff5a3c'):'#ffd23f')}
+/* shadows on or off in the middle of a match. Taking the light's shadow away makes the phone build every shader again, which stops the picture for a second or more.
+   So the shadow box is made empty instead: nothing is drawn into it and nothing is read from it */
+const shOn=v=>G.noSh?(G.shQ=(G.shQ||0)-1)>=0:v;
+function shadows(on){const k=arena.key,c=k.shadow.camera;if(k.castShadow){c.near=on?4:.1;c.far=on?26:.2;c.updateProjectionMatrix()}else if(on){c.near=4;c.far=26;c.updateProjectionMatrix();k.castShadow=true}G.noSh=!on;G.shQ=2;blob(!on)}
 /* draw one frame: the match, or the close look at a review */
 function draw(){const p=G.rep,SM=ren.shadowMap;SM.autoUpdate=false;if(!p||!p.full){
   // above about 90 frames a second the shadows are redrawn every other frame: nobody can see it and it saves a third of the work
-  SM.needsUpdate=!(fast()&&(G.kS=!G.kS));ren.render(scene,cam);return}
- SM.needsUpdate=true;if(!p.rv){if(buf[p.i])drawReplay(p);else ren.render(scene,cam);return}
+  SM.needsUpdate=shOn(!(fast()&&(G.kS=!G.kS)));ren.render(scene,cam);return}
+ SM.needsUpdate=shOn(true);if(!p.rv){if(buf[p.i])drawReplay(p);else ren.render(scene,cam);return}
  const S=figs.map(f=>f.save()),O=[...refs.map(r=>r.f),...cos.map(c=>c.f)].map(f=>[f,f.root.visible]),C={p:cam.position.clone(),q:cam.quaternion.clone(),f:cam.fov};spotCam(cam);O.forEach(([f])=>f.root.visible=f.root.visible&&hyp(f.root.position.x-cam.position.x,f.root.position.z-cam.position.z)>2.6);
  ren.render(scene,cam);if(spotM)spotM.visible=false;figs.forEach((f,i)=>f.load(S[i],S[i],0));O.forEach(([f,v])=>f.root.visible=v);cam.position.copy(C.p);cam.quaternion.copy(C.q);cam.fov=C.f;cam.updateProjectionMatrix()}
 /* a replay fills the screen: the men in the move, the mat and nothing else. No rings, tags, light beams or people standing in the way */
@@ -453,7 +457,9 @@ function frame(rt){
  $('#fx').classList.toggle('on',G.eye>0);
  const dt=rt*ts;G.time+=dt;SND.tick(G.paused);if(G.mode==='play'&&!G.paused&&!G.rep&&!G.train)TALK.tick(rt);
  if(!G.paused&&m){
-  if(G.rep)repStep(rt);
+  if(G.rep&&(buf.length<3||m.phase!=='post'))endReplay();if(G.rep)repStep(rt);
+  // nothing may hold the match for ever: if the thing it waits for never comes, play on
+  if(m.wait&&m.phase==='post'&&!G.rep&&m.pt>(P2.asking?24:12)){m.wait=false;P2.asking=false;G.repAt=0}
   {
    if(G.mode==='play')input(rt);if(G.train)coachStep(dt);
    if(G.mode!=='sel'){const n=Math.max(1,Math.ceil(dt/.0125));for(let i=0;i<n;i++)m.step(dt/n)}
@@ -488,17 +494,25 @@ function frame(rt){
 const TO_COINS=100;let rafT=0,hz=60,gaps=[],miss=0,f60=false,fpsS=0;
 const goal=()=>cfg.fps==='60'||f60?60:Math.min(120,hz),fast=()=>goal()>90&&fs<.0118;
 function learn(gap){if(gap<4||gap>60)return;gaps.push(gap);if(gaps.length<40)return;gaps.sort((a,b)=>a-b);const g=gaps[8],h=g<7.4?144:g<9.6?120:g<12.4?90:60;gaps=[];if(h>=hz||++miss>12){hz=h;miss=0}}
-function loop(t){
+/* the next frame is asked for first, so one bad frame can never stop the game */
+let bad=0;function loop(t){if(!G.stop)requestAnimationFrame(loop);if(G.lost)return;try{step(t);bad=0}catch(e){oops(e)}}
+function oops(e){if(!bad++)console.error(e);if(G.rep)try{endReplay()}catch(x){G.rep=G.rvw=null}
+ if(bad===40)try{G.paused=false;go('menu')}catch(x){}if(bad===120)halt('The game hit a problem.')}
+function halt(t){let q=$('#halt');if(!q){q=document.createElement('button');q.id='halt';q.style.cssText='position:absolute;inset:0;z-index:20;width:100%;border:0;background:rgba(29,9,19,.94);color:#fff6ea;font:600 24px/1.4 Teko,sans-serif;padding:24px';q.onclick=()=>location.reload();document.body.append(q)}q.innerHTML=`${t}<br>Tap to load it again.`;q.classList.toggle('hide',!t)}
+/* a phone may take the graphics away from a page, when memory is short or after a call. Pause, wait for them to come back, and carry on */
+function guard(){const c=$('#gl');let z;c.addEventListener('webglcontextlost',e=>{e.preventDefault();G.lost=true;try{pause(true)}catch(x){}clearTimeout(z);z=setTimeout(()=>{if(G.lost)halt('The phone stopped the 3D graphics.')},4000)});
+ c.addEventListener('webglcontextrestored',()=>{clearTimeout(z);G.lost=false;G.shQ=2;szK='';size();last=performance.now();if($('#halt'))halt('')})}
+function step(t){
  // held at 60: leave out the frames in between so that the gaps stay even
- learn(t-rafT);rafT=t;if(goal()===60&&hz>=115&&t-last<13.2){if(!G.stop)requestAnimationFrame(loop);return}
+ learn(t-rafT);rafT=t;if(goal()===60&&hz>=115&&t-last<13.2)return;
  const raw=t-last;last=t;const r0=Math.min(.05,raw/1000||.016);fs+=(r0-fs)*(Math.abs(r0-fs)>.012?1:.2);const rt=fs;frame(rt);draw();
  // keep the frame rate up on slower phones by easing the resolution down
  if(raw<400&&!G.paused){fpsT+=raw;if(++fpsN>=50){const ms=fpsT/fpsN;fpsT=fpsN=0;fpsS=1000/ms;if(ms>24)G.slowGpu=true;let p=G.pr||prMax;const want=1000/goal();
   if(want<14){ // aiming above 60: first a softer picture, then fewer pose updates for the men who are not in the move, then a steady 60
    if(!G.rep&&!document.hidden){const soft=cfg.gfx!=='high';if(ms>want*1.13){G.upN=0;if(soft&&p>.8){G.pr=G.top=p=Math.max(.8,p*.88);size()}else if(!G.thin)G.thin=true;else if(ms>want*1.3&&(G.slowN=(G.slowN||0)+1)>=4){f60=true;G.thin=false;G.pr=prMax;size()}}
     else{G.slowN=0;if(soft&&p<prMax&&ms<want*1.03&&(G.upN=(G.upN||0)+1)>(p<(G.top||9)?5:45)){G.upN=0;G.pr=p=Math.min(prMax,p*1.05);size()}}}
-  }else if(cfg.gfx!=='high'){if(ms>25&&p>.75)p=Math.max(.75,p*.86);else if(ms<17.5&&p<prMax)p=Math.min(prMax,p*1.06);if(ms>36&&p<=.8&&arena.key.castShadow){arena.key.castShadow=false;blob(true)}if(p!==(G.pr||prMax)){G.pr=p;size()}}}}
- if(!G.stop)requestAnimationFrame(loop)}
+  }else if(cfg.gfx!=='high'){if(ms>25&&p>.75){G.cap=p*.95;p=Math.max(.75,p*.86)}else if(ms<17.5&&p<Math.min(prMax,G.cap||9))p=Math.min(prMax,G.cap||9,p*1.06);else if(G.cap&&ms<17.5&&(G.capN=(G.capN||0)+1)>30){G.capN=0;G.cap*=1.1}if(ms>36&&p<=.8&&!G.noSh)shadows(false);if(p!==(G.pr||prMax)){G.pr=p;size()}}}}
+}
 /* a soft patch of shade under everybody, in one draw call. With real shadows it only darkens where the feet meet the mat; without them it is the shadow */
 let shade=null;const sM=new THREE.Matrix4(),sQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2),sV=new THREE.Vector3(),sS=new THREE.Vector3();
 function shadeUp(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),q=g.createRadialGradient(32,32,1,32,32,32);q.addColorStop(0,'rgba(0,0,0,1)');q.addColorStop(.45,'rgba(0,0,0,.5)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,64,64);
@@ -546,7 +560,7 @@ function go(n,b){
  else if(n==='cupplay'){if(cup.round>0||G.mode==='res')adThen(cupMatch);else cupMatch()}
  else if(n==='cupnew'){cup=null;store.set('cup',null);cupUI()}
 }
-async function adThen(next){if(G.adb)return;G.adb=true;const b=$('#adb');b.classList.remove('hide');await CG.ad(()=>SND.mute('ad',true));SND.mute('ad',false);b.classList.add('hide');G.adb=false;next()}
+async function adThen(next){if(G.adb)return;G.adb=true;const b=$('#adb');b.classList.remove('hide');try{await CG.ad(()=>SND.mute('ad',true))}catch(e){}SND.mute('ad',false);b.classList.add('hide');G.adb=false;next()}
 const BACK=`<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="4"><path d="M13 2 5 10l8 8"/></svg>`;
 const top=(t,g='back')=>`<div class="top"><button class="bk" data-go="${g}" aria-label="Back">${BACK}</button><h2>${t}</h2></div>`;
 const seg=(id,o,v)=>`<div class="seg" data-k="${id}">${o.map(([l,x])=>`<button data-v="${x}" aria-pressed="${String(x)===String(v)}">${l}</button>`).join('')}</div>`;
@@ -580,7 +594,7 @@ function setUI(){
  const r=(l,s)=>`<span>${l}</span>${s}`,yn=[['On',true],['Off',false]];
  $('#sheet>div').innerHTML=top('Settings')+`<div class="opt" style="grid-template-columns:minmax(92px,auto) 1fr;gap:10px 14px">${r('Commentary',seg('voice',[['English','en'],['हिन्दी','hi'],['Text only','off']],cfg.voice))}${r('Sound',seg('sfx',yn,cfg.sfx))}${r('Home music',seg('music',yn,cfg.music))}${r('Difficulty',lvSeg())}${r('Camera',seg('cam',CAMS,cfg.cam))}${r('Move hints',seg('hints',yn,cfg.hints))}${r('Graphics',seg('gfx',[['Auto','auto'],['High','high'],['Light','low'],['Smooth','smooth']],cfg.gfx))}${r('Frame rate',seg('fps',[['Up to 120','120'],['60','60']],cfg.fps||'120'))}${r('Left-handed',seg('left',yn,cfg.left))}${r('Vibration',seg('vib',yn,cfg.vib))}</div><p style="margin:0;font-size:15px;color:var(--soft)">Smooth puts speed first: a smaller crowd, simple shadows and a softer picture. Crowd size and body detail change fully the next time you open the game.</p><p style="margin:0;font-size:15px;color:var(--soft)">${hz>70?`This screen can show ${Math.min(hz,120)} frames a second.`:'This screen shows 60 frames a second, so the game runs at 60.'} Right now: <b>${Math.round(fpsS)||60} FPS</b>.${f60&&cfg.fps!=='60'?' Your device could not hold 120, so the game is on a steady 60.':' If your device cannot hold 120, the game goes to a steady 60 by itself.'} 120 uses more battery.</p><div class="row">${touchy||location.search.includes('dev')?'<button class="btn go" data-go="layout">Move the buttons</button>':''}<button class="btn lt" data-go="moves">See all moves</button></div>`;
  segs($('#sheet'),(k,v)=>{if(k==='level'){setLevel(v);return}cfg[k]=v==='true'?true:v==='false'?false:v;if(k==='fps'||k==='gfx'){f60=false;G.thin=false;G.slowN=0;G.top=0}applyCfg();if(k==='voice'){SND.set({voice:cfg.voice});SND.hush();SND.say('raid',5)}})}
-function applyCfg(){store.set('cfg',cfg);SND.set({voice:cfg.voice,sfx:cfg.sfx,music:cfg.music});document.documentElement.classList.toggle('left',cfg.left);if(ren){prMax=cfg.gfx==='high'?Math.min(devicePixelRatio||1,2):cfg.gfx==='low'?1:lite()?Math.min(.95,(devicePixelRatio||1)*.6):Math.max(prMax,1);if(arena){arena.lite(lite());if(lite()&&arena.key.castShadow||!lite()&&G.blob&&cfg.gfx!=='low'){arena.key.castShadow=!lite();blob(lite())}}G.pr=Math.min(G.pr||prMax,prMax);if(cfg.gfx==='high')G.pr=prMax;size()}}
+function applyCfg(){store.set('cfg',cfg);SND.set({voice:cfg.voice,sfx:cfg.sfx,music:cfg.music});document.documentElement.classList.toggle('left',cfg.left);if(ren){prMax=cfg.gfx==='high'?Math.min(devicePixelRatio||1,2):cfg.gfx==='low'?1:lite()?Math.min(.95,(devicePixelRatio||1)*.6):Math.max(prMax,1);if(arena){arena.lite(lite());if(lite()&&!G.noSh)shadows(false);else if(!lite()&&G.noSh&&cfg.gfx!=='low')shadows(true)}G.pr=Math.min(G.pr||prMax,prMax);if(cfg.gfx==='high')G.pr=prMax;size()}}
 function results(full,e){
  const m=G.m;G.mode='res';SND.chant(0);const [A,B]=m.teams,S=m.stat,D=m.score[0]-m.score[1];
  const row=(l,k)=>{const a=S[0][k],b=S[1][k],x=Math.max(a,b,1);return`<b>${a}</b><u class="l"><i style="width:${a/x*100}%;--c:${A.a}"></i></u><span>${l}</span><u><i style="width:${b/x*100}%;--c:${B.a}"></i></u><b>${b}</b>`};
@@ -807,6 +821,6 @@ function coachStep(dt){const t=G.train,l=LES[t.i],m=G.m;if(t.done){t.done+=dt;if
 const P2=EXTRA({$,$$,esc,cl,num,tst,ink,G,CR,store,cfg,pickd,toast,go,show,seg,segs,top,topC,startMatch,buzz,COIN,STAR_I,num4,RT,DT,RL,AT,plain,touchy,still,startReplay,endReplay,buf,kind,keys,BACK,redress,myClub,teamUI,demo,
  port:()=>port,arena:()=>arena,ren:()=>ren,scene:()=>scene,cam:()=>cam,vcam:()=>vcam,setBtns:()=>{bmode='';btns()},btnScale:()=>{const b=$('#btns');return b.getBoundingClientRect().width/b.offsetWidth||1}});
 /* for automated play-testing */
-if(/[?&]dev\b/.test(location.search))G.dev={loop,rate:()=>({hz,f60,goal:goal(),fps:Math.round(fpsS),pr:+(G.pr||prMax).toFixed(2),prMax,thin:!!G.thin,fast:fast(),slow:!!G.slowGpu}),cos,subF,buf,get vcam(){return vcam},startReplay,askTime,get scene(){return scene},get arena(){return arena},get cam3(){return cam},get ren(){return ren},get refs(){return refs},KL,frame,render:draw,go,train,startMatch,endReplay,doAct,cfg,pickd,cam:cp,figs,CR,kind,quick};
+if(/[?&]dev\b/.test(location.search))G.dev={loop,shadows,rate:()=>({hz,f60,goal:goal(),fps:Math.round(fpsS),pr:+(G.pr||prMax).toFixed(2),prMax,thin:!!G.thin,fast:fast(),slow:!!G.slowGpu}),cos,subF,buf,get vcam(){return vcam},startReplay,askTime,get scene(){return scene},get arena(){return arena},get cam3(){return cam},get ren(){return ren},get refs(){return refs},KL,frame,render:draw,go,train,startMatch,endReplay,doAct,cfg,pickd,cam:cp,figs,CR,kind,quick};
 boot();
 })();

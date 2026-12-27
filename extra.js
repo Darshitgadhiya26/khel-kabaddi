@@ -20,12 +20,12 @@ P.toss=M=>{m=M;const A=m.teams[0],two=m.o.two;let done=false;
 
 /* ---------- close calls and video review ---------- */
 const callText=c=>c.kind==='bonus'?'The referee did not give the bonus point.':c.give?`The referee gave a touch on ${who(c.p)}.`:c.wrong||c.t===0?`The referee did not give the touch on ${who(c.p)}.`:'The referee says there was no touch.';
-P.close=(M,e)=>{m=M;const c=e.call,T=m.teams[c.t],mine=c.t===0;later(.5,()=>TALK.ev('close',{}));
+P.close=(M,e)=>{m=M;const c=e.call,T=m.teams[c.t],mine=c.t===0;P.asking=true;later(.5,()=>TALK.ev('close',{}));
  const leave=()=>{P.asking=false;ask('');m.wait=false};
- if(!mine){later(1.5,()=>{if(R()<(c.wrong?.7:.12))review(e);else leave()});return}
- later(.9,()=>{P.asking=true;let z;ask(`<div class="xi">${m.rv[0]}<small>left</small></div><div><h3>Close call</h3><p>${esc(callText(c))} ${c.give?'Was he really touched?':'Did you see it?'}</p><div class="xb"><button data-c="1">Ask for a video review</button><button data-c="0">Accept it</button></div></div>`,tst(T));SND.fx('ready');z=later(6,leave);$$('#xt .xb button').forEach(b=>b.onclick=()=>{clearTimeout(z);SND.fx('ui');if(+b.dataset.c)review(e);else leave()})})};
+ if(!mine){later(1.5,()=>{if(m.phase==='post'&&R()<(c.wrong?.7:.12))review(e);else leave()});return}
+ later(.9,()=>{if(m.phase!=='post')return leave();let z;ask(`<div class="xi">${m.rv[0]}<small>left</small></div><div><h3>Close call</h3><p>${esc(callText(c))} ${c.give?'Was he really touched?':'Did you see it?'}</p><div class="xb"><button data-c="1">Ask for a video review</button><button data-c="0">Accept it</button></div></div>`,tst(T));SND.fx('ready');z=later(6,leave);$$('#xt .xb button').forEach(b=>b.onclick=()=>{clearTimeout(z);SND.fx('ui');if(+b.dataset.c)review(e);else leave()})})};
 function review(e){const c=e.call,T=m.teams[c.t],M=m,bn=c.kind==='bonus',yes=c.wrong?!c.give:!!c.give;P.asking=true;P.rpd=m.raids;ask('');toast('Video review',`${T.name} ask for the pictures`,T.a);TALK.ev('review',{});K.arena().led('VIDEO REVIEW','#0f8b8d');
- later(1.1,()=>{const end=()=>{const over=m.review();TALK.ev('verdict',{over});P.asking=false;if(!over)toast('Decision stands',`${T.name} have no review left in this half`,'#34122a');SND.fx(over?'dhol':'thud',8);m.wait=true;m.pt=0;later(1.9,()=>{m.wait=false;m.pt=99;K.arena().led('KHEL KABADDI')})};
+ later(1.1,()=>{if(m.phase!=='post'){P.asking=false;m.wait=false;return}const end=()=>{const over=m.review();TALK.ev('verdict',{over});P.asking=false;if(!over)toast('Decision stands',`${T.name} have no review left in this half`,'#34122a');SND.fx(over?'dhol':'thud',8);m.wait=true;m.pt=0;later(1.9,()=>{m.wait=false;if(m.phase==='post')m.pt=99;K.arena().led('KHEL KABADDI')})};
   // when it happened, on the clock the pictures use
   const w=bn?m.bonusT:c.p.touched||yes?c.p.tt:m.closeT;end.at=w==null?G.endT:G.time-(m.t-w);end.p=bn?null:c.p;end.yes=yes;
   end.q=`<u>${bn?'Did he cross the bonus line?':`Did the raider touch ${esc(who(c.p))}?`}</u>`;end.a=`<strong>${bn?(yes?'Bonus':'No bonus'):yes?'Touch':'No touch'}</strong><u>${c.wrong?'The referee changes his decision':'The referee was right'}</u>`;
