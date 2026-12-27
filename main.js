@@ -259,10 +259,10 @@ function hud(){
  const l=[];if(live){if(m.dod)l.push(['Do or die','hot']);if(m.so&&!m.golden)l.push(['Baulk line is the bonus line','']);if(m.phase==='struggle'&&m.G){const n=m.G.T.length;if(n>1)l.push([`${n+m.G.lean} on ${m.isUserRaid()?'you':'him'}`,n>2?'hot':''])}if(m.nDef<=3&&!m.o.endless)l.push(['Super tackle on','']);if(m.raider.drive>0)l.push(['Charging','gold']);const n=m.touches.filter(p=>!p.byGrab).length+(m.bonus?1:0);if(n)l.push([`+${n} waiting`,'ok']);if(m.isUserRaid()&&!m.baulk&&!m.touches.length&&!m.o.train)l.push(['Cross the baulk line','']);else if(m.isUserRaid()&&m.nDef>=6&&!m.bonus&&!m.touches.length&&!m.o.train)l.push(['Bonus line open',''])}
  if(chipT&&G.time<chipT.u&&(!l.length||/gold|cam/.test(chipT.k)))l.push([chipT.t,chipT.k]);
  put('chips',l.map(x=>`<span class="${x[1]}">${x[0]}</span>`).join(''),v=>$('#chips').innerHTML=v);
- const st=m.phase==='struggle'&&G.mode!=='rep';P2.hud(m);put('mash',st&&!m.o.two&&(m.isUserRaid()||!!m.sel),v=>{$('#mash').classList.toggle('hide',!v);if(v)$('#mash h2').textContent=touchy?'Tap fast!':'Mash space!'});
+ const st=m.phase==='struggle'&&G.mode!=='rep';P2.hud(m);put('mash',st&&!m.o.two&&(m.isUserRaid()||!!m.sel),v=>{$('#mash').classList.toggle('hide',!v);});put('held',st?G.fgt?2:1:0,v=>{$('#mash').classList.toggle('on',v===2);if(v)$('#mash h2').textContent=v===2?'Keep holding!':touchy?'Press and hold!':'Hold space!'});
  put('ctl',st||wk||(m.phase==='pre'&&m.isUserRaid()&&!noPick)||m.phase==='full'||m.phase==='timeout'||m.phase==='toss'||m.o.two||m.phase==='post'&&aoShot(m),v=>{$('#btns').classList.toggle('hide',v);$('#stick').classList.toggle('hide',v)});
  if(st)$('#mash p i').style.width=m.G.v+'%';
- if(st){const n=m.G.T.length,r=m.raider,h=m.G.T[0];put('why',m.isUserRaid()?(n>3?`${n+m.G.lean} men on ${r.name}: almost no way out`:`${r.name}, strength ${KE.show(r.pow)}: ${['easy to break free','fair chance to break free','hard to break free','almost no chance'][gr(r)]}`):`${h.name}, strength ${KE.show(h.pow)}: ${h.dfn+h.pow>=1.72?'strong grip':h.dfn+h.pow>=1.5?'steady grip':'weak grip, tap faster'}`,v=>$('#mash em').textContent=v)}
+ if(st){const n=m.G.T.length,r=m.raider,h=m.G.T[0];put('why',m.isUserRaid()?(n>3?`${n+m.G.lean} men on ${r.name}: almost no way out`:`${r.name}, strength ${KE.show(r.pow)}: ${['easy to break free','fair chance to break free','hard to break free','almost no chance'][gr(r)]}`):`${h.name}, strength ${KE.show(h.pow)}: ${h.dfn+h.pow>=1.72?'strong grip':h.dfn+h.pow>=1.5?'steady grip':'weak grip, do not let go'}`,v=>$('#mash em').textContent=v)}
  {const ok=!m.o.train&&!m.o.endless&&!m.o.two&&!m.golden&&!m.so&&m.to[0]>0&&!/walk|toss|full|half|timeout/.test(m.phase);put('tob',(ok?1:0)+(G.toQ?2:0),v=>{const b=$('#tb');b.classList.toggle('hide',!(v&1));b.classList.toggle('q',!!(v&2))})}
  if(m.phase==='timeout')put('toc',Math.max(0,Math.ceil((m.o.toLen||20)-m.pt)),v=>{const c=$('#toc');if(c)c.textContent=v});
  // star button: only when your star can use his move in this raid
@@ -309,7 +309,7 @@ function doAct(n){
  if(m.phase==='timeout'||m.phase==='toss'||m.o.two)return;
  if(m.phase==='post'){skip();return}
  if(m.phase==='pre'){if(!m.isUserRaid()){if(n==='tap')skip()}else if(m.pt>.5)m.startNow();return}
- if(m.phase==='struggle'){if(m.isUserRaid()||m.sel){m.tap();SND.fx('tap');buzz(8);G.mash=1}return}
+ if(m.phase==='struggle'){hq=true;fight(0);return}
  if(n==='eye'){if(m.phase==='raid'&&m.isUserRaid()&&G.eye<=0&&m.breath>18){m.breath-=12;G.eye=1.7;SND.fx('slow');SND.fx('heart')}else SND.fx('tick');return}
  if(n==='star'){if(m.phase==='raid'&&!m.act('star'))SND.fx('tick');return}
  if(m.phase==='raid'&&!m.act(n))G.buf={n,t:m.isUserRaid()?.28:.5};
@@ -317,6 +317,12 @@ function doAct(n){
 /* a tap between raids moves the match along */
 function skip(){const m=G.m;if(m.phase==='post'){const long=m.last&&m.last.tacklers.length?1.5:.8;if(m.pt<long||G.rvw||m.last&&(m.last.call&&m.snap&&P2.asking||m.last.why==='foul'||m.last.allout>=0&&m.pt<3))return false;G.repAt=0;m.wait=false}if(!m.skip())return false;SND.fx('ui');return true}
 const keys={},joy={id:null,x:0,y:0,sp:false};
+/* a hold on the mat is fought by pressing and holding: a finger anywhere but on the stick, the mouse, or any move key.
+   Holding is worth 8 taps a second, and nobody can beat that by tapping */
+const HT=1/8,hd=new Map();let hq=false,hT=0,hn=0;
+const holding=()=>{for(const id of hd.keys())if(id!==joy.id)return true;for(const k in keys)if(keys[k]&&(KM.raid[k]||KM.def[k]))return true;return[0,1,2,3,4,5,6].some(i=>padB[i])};
+function fight(rt){const m=G.m;if(m.phase!=='struggle'||m.o.two||!(m.isUserRaid()||m.sel)){hq=G.fgt=false;hT=hn=0;return}
+ const h=G.fgt=holding();hT=Math.max(h?-HT:0,hT-rt);if((h||hq)&&hT<=0){hT+=HT;hq=false;m.tap();if(!(hn&1))SND.fx('tap');if(!(hn++&3))buzz(8)}}
 const KM={raid:{KeyJ:'hand',KeyZ:'hand',KeyK:'kick',KeyX:'kick',KeyL:'dubki',KeyC:'dubki',Space:'jump',KeyI:'dodge',KeyV:'dodge',KeyE:'eye',KeyQ:'eye',KeyF:'star',KeyH:'run',KeyU:'tip',KeyN:'frog'},def:{KeyJ:'block',KeyZ:'block',KeyK:'ankle',KeyX:'ankle',KeyL:'chain',KeyC:'chain',Space:'dash',KeyE:'switch',KeyQ:'switch',KeyF:'star'}};
 function bind(){
  const root=document.documentElement;root.classList.toggle('keys',!touchy);
@@ -326,23 +332,23 @@ function bind(){
   if(P2.key(c,e))return;
   if(c==='Enter'){if(G.rep)endReplay();else if(G.m.phase==='post')skip();else if(G.m.phase==='pre'){if(G.m.human(G.m.turn))G.m.startNow();else skip()}else if(G.m.phase==='walk')G.m.skipWalk();return}
   const n=(G.m.isUserRaid()?KM.raid:KM.def)[c];if(n)doAct(n);else if(/^Digit[123]/.test(c)&&G.m.phase==='pre'){const b=$$('#pick button')[+c[5]-1];b&&b.click()}});
- addEventListener('keyup',e=>{keys[e.code]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+ addEventListener('keyup',e=>{keys[e.code]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0;hd.clear()});
+ addEventListener('pointerdown',e=>{if(e.isPrimary)hd.clear();hd.set(e.pointerId,1)},true);for(const n of['pointerup','pointercancel'])addEventListener(n,e=>hd.delete(e.pointerId),true);addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!e.buttons)hd.delete(e.pointerId)},{capture:true,passive:true});
  const st=$('#stick'),knob=st.firstElementChild,pad=$('#pad'),sw={};
  pad.addEventListener('pointerdown',e=>{e.preventDefault();SND.start();if(G.rep){endReplay();return}if(e.pointerType!=='mouse')root.classList.remove('keys');
-  const m=G.m;if(m&&m.phase==='struggle'){doAct('tap');return}
-  const lft=(e.clientX<W*.5)!==cfg.left;try{pad.setPointerCapture(e.pointerId)}catch(_){}
-  if(lft&&joy.id===null&&e.pointerType!=='mouse'){joy.id=e.pointerId;joy.cx=cl(e.clientX,60,W-60);joy.cy=cl(e.clientY,60,H-60);st.classList.add('live');st.style.left=joy.cx+'px';st.style.top=joy.cy+'px';mvJ(e)}
-  else sw[e.pointerId]={x:e.clientX,y:e.clientY,t:performance.now()}});
+  const m=G.m;try{pad.setPointerCapture(e.pointerId)}catch(_){}if(m&&m.phase==='struggle'){hd.set(e.pointerId,'s');doAct('tap');return}
+  if(!onStick(e))
+   sw[e.pointerId]={x:e.clientX,y:e.clientY,t:performance.now()}});
+ const onStick=e=>{if((e.clientX<W*.5)===cfg.left||joy.id!==null||e.pointerType==='mouse')return false;joy.id=e.pointerId;joy.cx=cl(e.clientX,60,W-60);joy.cy=cl(e.clientY,60,H-60);st.classList.add('live');st.style.left=joy.cx+'px';st.style.top=joy.cy+'px';mvJ(e);return true};
  const mvJ=e=>{let dx=e.clientX-joy.cx,dy=e.clientY-joy.cy;const l=hyp(dx,dy),rr=58;if(l>rr*1.7){joy.cx+=dx*(1-rr*1.7/l);joy.cy+=dy*(1-rr*1.7/l);st.style.left=joy.cx+'px';st.style.top=joy.cy+'px'}const k=Math.min(1,l/rr)/(l||1);joy.x=dx*k;joy.y=dy*k;if(l<8)joy.x=joy.y=0;joy.sp=l>rr*1.18;st.classList.toggle('run',joy.sp);knob.style.transform=`translate(${joy.x*46}px,${joy.y*46}px)`};
- pad.addEventListener('pointermove',e=>{if(e.pointerId===joy.id)mvJ(e)});
+ pad.addEventListener('pointermove',e=>{if(e.pointerId===joy.id)mvJ(e);else if(hd.get(e.pointerId)==='s'&&G.m&&G.m.phase==='raid')onStick(e)});
  const up=e=>{if(e.pointerId===joy.id){joy.id=null;joy.x=joy.y=0;joy.sp=false;st.classList.remove('live','run');st.style.left=st.style.top='';knob.style.transform='';return}
   const s=sw[e.pointerId];if(!s)return;delete sw[e.pointerId];const dx=e.clientX-s.x,dy=e.clientY-s.y,l=hyp(dx,dy);if(e.type==='pointercancel')return;const rd=G.m&&G.m.isUserRaid();
   if(l<26){if(G.m&&/post|pre/.test(G.m.phase))doAct(G.m.isUserRaid()&&G.m.phase==='pre'?'hand':'tap');else if(performance.now()-s.t<300&&e.pointerType!=='mouse'||G.m&&/walk/.test(G.m.phase))doAct(rd?'hand':'block')}
   else if(Math.abs(dy)>Math.abs(dx))doAct(rd?(dy<0?'jump':'dubki'):(dy<0?'dash':'ankle'));
   else if(rd){joy.fx=Math.sign(dx);doAct('dodge')}else doAct('switch')};
  pad.addEventListener('pointerup',up);pad.addEventListener('pointercancel',up);
- $('#btns').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();e.stopPropagation();SND.start();b.classList.add('p');setTimeout(()=>b.classList.remove('p'),110);doAct(b.dataset.n)});
- $('#mash').addEventListener('pointerdown',e=>{e.preventDefault();doAct('tap')});
+ $('#btns').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();e.stopPropagation();try{$('#btns').setPointerCapture(e.pointerId)}catch(_){}SND.start();b.classList.add('p');setTimeout(()=>b.classList.remove('p'),110);doAct(b.dataset.n)});
  $('#rep').style.pointerEvents='auto';$('#rep').addEventListener('pointerdown',()=>endReplay());
  $('#pz').addEventListener('click',()=>pause(true));$('#cb').addEventListener('click',()=>nextCam());$('#tb').addEventListener('click',()=>askTime());document.addEventListener('pointerdown',()=>{if(/menu|sheet|sel/.test(G.mode))SND.start()},{passive:true});document.addEventListener('contextmenu',e=>e.preventDefault());
  document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){SND.start();SND.fx('ui');go(b.dataset.go,b)}});
@@ -461,7 +467,7 @@ function frame(rt){
   // nothing may hold the match for ever: if the thing it waits for never comes, play on
   if(m.wait&&m.phase==='post'&&!G.rep&&m.pt>(P2.asking?24:12)){m.wait=false;P2.asking=false;G.repAt=0}
   {
-   if(G.mode==='play')input(rt);if(G.train)coachStep(dt);
+   if(G.mode==='play'){input(rt);fight(rt)}if(G.train)coachStep(dt);
    if(G.mode!=='sel'){const n=Math.max(1,Math.ceil(dt/.0125));for(let i=0;i<n;i++)m.step(dt/n)}
    const live=m.phase==='raid'||m.phase==='struggle';if(G.cut||G.snap)G.fcut=3;else if(G.fcut>0)G.fcut--;
    const quick=fast()&&(G.thin||!hi||lite()),court=[],wait2=(!hi||lite()||G.slowGpu||quick)&&m.phase==='raid'&&G.mode==='play'&&!G.rep;G.kF=(G.kF||0)+1;m.P.forEach((p,i)=>{const f=figs[i];
@@ -587,7 +593,7 @@ function movesUI(){
  <h3>Defending</h3><div class="mv">${p('Block','J','Grab the waist from close range.')}${p('Ankle','K','Long dive at the feet. Miss and you are on the mat.')}${p('Chain','L','Two defenders strike together. Wide reach, stronger hold.')}${p('Dash','Space','Shoulder charge. Can push the raider out of court.')}${p('Star move','F','If your star is a defender, this sends him in, wherever he stands.')}${p('Switch','E','Take over the defender nearest the raider.')}</div>
  <h3>Squad, energy and timeouts</h3><div class="mv"><p><b>Line-up</b><span>Every club has 12 players. Choose your seven on the Squad page before a match.</span></p><p><b>Energy</b><span>Raiding and tackling tires a man, and a tired man loses up to 16% of his ratings. He recovers on the bench, at half time and in a timeout.</span></p><p><b>Substitutes</b><span>Five changes a match, between raids: from the pause menu, at half time or in a timeout.</span></p><p><b>Timeout</b><span>One for each team in each half. ${touchy?'Tap the TO button.':`Press ${kl('O')}.`} Yours pays 50 coins.</span></p></div>
  <h3>New rules</h3><div class="mv"><p><b>Lines</b><span>Step over a line and you are out. A raider who does it gives the defenders a point. A defender who does it leaves the mat and gives the raiders a point. A red strip warns you when you are close.</span></p><p><b>Lobby</b><span>The two side strips are closed at the start of a raid, so the inner lines count. The first touch or hold opens them for everybody until the raid ends.</span></p><p><b>Combo</b><span>Start a different move just before the last one ends. It costs less breath and fills the star meter.</span></p><p><b>Toss</b><span>Win it and choose: raid first, or take the court and defend first.</span></p><p><b>Video review</b><span>You get one in each half. Press Review after a raid to question the decision. You keep it when you are right.</span></p><p><b>Replay</b><span>Press Replay after a point to see it again on the big screen.</span></p><p><b>Cards</b><span>A dash into a man in the air, or into his back, is a foul. Green is a warning. Yellow costs two raids and a point. Red ends his match.</span></p><p><b>Tie-breaker</b><span>Level at full time? Five raids each, a new raider every time, and the baulk line is the bonus line. Still level: golden raids.</span></p></div>
- <h3>Player ratings</h3><div class="mv"><p><b>Skill</b><span>A raider reaches further, gets more warning and saves breath. A defender strikes sooner and reaches further.</span></p><p><b>Speed</b><span>Runs faster, home with the points or back to cut a raider off.</span></p><p><b>Agility</b><span>Jump, Dubki and Dodge last longer and cost less breath. He turns quickly and gets up fast after a missed hold.</span></p><p><b>Strength</b><span>Decides who wins a hold. A strong raider breaks free when you tap fast, a strong defender keeps him down.</span></p><p><b>Growth</b><span>After every match the coach trains the players who scored enough points, if you have the coins. The rating they used most goes up.</span></p><p><b>Confidence</b><span>Points and tackles lift a man, a run of failures drags him down. It moves his ratings by up to 4% and fades back to normal. On the raider cards it is shown as Mood.</span></p><p><b>Chemistry</b><span>Men who play together again and again defend better as a pair. See it on the Squad page.</span></p><p><b>Smart rivals</b><span>From Medium up, defenders remember what you do. Use one move too often and they wait for it, so mix them up.</span></p><p><b>Numbers</b><span>Every extra man on the raider makes the hold stronger. Four or more, and there is almost no way out.</span></p></div>
+ <h3>Player ratings</h3><div class="mv"><p><b>Skill</b><span>A raider reaches further, gets more warning and saves breath. A defender strikes sooner and reaches further.</span></p><p><b>Speed</b><span>Runs faster, home with the points or back to cut a raider off.</span></p><p><b>Agility</b><span>Jump, Dubki and Dodge last longer and cost less breath. He turns quickly and gets up fast after a missed hold.</span></p><p><b>Strength</b><span>Decides who wins a hold. A strong raider breaks free when you press and hold, a strong defender keeps him down.</span></p><p><b>Growth</b><span>After every match the coach trains the players who scored enough points, if you have the coins. The rating they used most goes up.</span></p><p><b>Confidence</b><span>Points and tackles lift a man, a run of failures drags him down. It moves his ratings by up to 4% and fades back to normal. On the raider cards it is shown as Mood.</span></p><p><b>Chemistry</b><span>Men who play together again and again defend better as a pair. See it on the Squad page.</span></p><p><b>Smart rivals</b><span>From Medium up, defenders remember what you do. Use one move too often and they wait for it, so mix them up.</span></p><p><b>Numbers</b><span>Every extra man on the raider makes the hold stronger. Four or more, and there is almost no way out.</span></p></div>
  <h3>Star moves</h3><div class="mv">${TEAMS.map(t=>`<p><b class="sm">${esc(t.star.n)}</b><span>${esc(t.squad[t.star.i].name)}, ${esc(t.name)}. ${KE.STAR[t.star.k].tip}.</span></p>`).join('')}</div>
  <h3>Scoring</h3><div class="mv"><p><b>Raid</b><span>1 for each defender touched, if you get home before 30 seconds and before your breath runs out.</span></p><p><b>Bonus</b><span>1 for crossing the dashed bonus line while 6 or 7 defenders are on court.</span></p><p><b>Tackle</b><span>1 for stopping the raider, 2 with three or fewer defenders left.</span></p><p><b>All out</b><span>2 extra for clearing the whole team. Everyone comes back.</span></p><p><b>Home rule</b><span>Touch someone or cross the baulk line before you return, or you are out.</span></p><p><b>Do or die</b><span>After two empty raids the third must score.</span></p></div>`}
 function setUI(){
@@ -714,7 +720,7 @@ function coachTip(m,e){if(m.o.endless||m.o.train||e.dod||G.time-(G.tipAt??-99)<1
  const T=(w,t)=>{if(t!==G.tipL)L.push([w+R()*2,t])};
  if(mine){const l=c.last;if(l==='ankle')T(9,'They dive at your ankles. Jump when the cone turns red.');if(l==='block'||l==='chain')T(9,'They come in high. Duck under the hold.');if(l==='dash')T(9,'He will charge again. Step aside.');if(l==='breath')T(9,'Watch your breath. Turn back earlier.');
   if(late&&D>0)T(8,`We lead by ${D}. One safe touch is enough.`);if(late&&D<0)T(8,`We are ${-D} behind. Go for two.`);
-  const g=gr(r);if(g===0)T(4,`${r.name} is strong. If they hold him, tap fast.`);if(g>1)T(6,`${r.name} is not strong. Do not let them hold him.`);if(r.agi>=.9)T(4,`${r.name} is agile. Trust his jump and dodge.`);if(r.spd>=.95)T(4,`${r.name} is quick. Touch and run.`);
+  const g=gr(r);if(g===0)T(4,`${r.name} is strong. If they grab him, press and hold.`);if(g>1)T(6,`${r.name} is not strong. Do not let them hold him.`);if(r.agi>=.9)T(4,`${r.name} is agile. Trust his jump and dodge.`);if(r.spd>=.95)T(4,`${r.name} is quick. Touch and run.`);
   if(n>=6)T(4,'Six or more on the mat. The bonus line is open.');if(n<=2)T(8,`Only ${n} left. Clear the mat for an all out.`)}
  else{const g=gr(r);if(n<=3)T(8,'Three or fewer of us. A tackle is worth two now.');if(g===0)T(6,`${r.name} is strong. Go in with two, use Chain.`);if(g>1)T(6,`${r.name} is weak in a hold. One good block stops him.`);if(r.agi>=.9)T(5,`${r.name} is agile. Wait for his kick, then strike.`);if(r.spd>=.95)T(5,`${r.name} is quick. Cut off his way home.`);if(late&&D>0)T(7,'Hold your shape. They must come to us.')}
  L.sort((a,b)=>b[0]-a[0]);if(!L.length)return;const t=G.tipL=L[0][1],A=m.teams[0],q=$('#tip');G.tipAt=G.time;c.last=null;G.talk={t:0,u:G.time+2.6};q.style.cssText=tst(A);q.innerHTML=`<b>${coachN(A)}</b><span>${esc(t)}</span>`;q.classList.remove('hide');q.classList.remove('on');void q.offsetWidth;q.classList.add('on');clearTimeout(G.tipT);G.tipT=setTimeout(()=>q.classList.add('hide'),4600)}
@@ -791,7 +797,7 @@ function lessons(){const mv=touchy?'Drag your left thumb':`Use ${['W','A','S','D
  {t:'Dubki under the block',p:`Duck beneath their arms: ${by('press Dubki or swipe down','L')}.`,ev:'evade',f:e=>e.how==='dubki',n:2,nd:2,atk:'block'},
  {t:'Dodge the dash',p:`Step aside: ${by('press Dodge or swipe sideways','I')}.`,ev:'evade',f:e=>e.how==='dodge',n:2,nd:2,atk:'dash'},
  {t:'Use your star move',p:`Every team has one star. When his meter is full, ${by('press Star','F')}.`,ev:'star',n:1,nd:3,star:1},
- {t:'Break a hold',p:`You will be grabbed. ${touchy?'Tap anywhere':'Mash space'} as fast as you can.`,ev:'escape',n:1,real:'grab'},
+ {t:'Break a hold',p:`You will be grabbed. ${touchy?'Press and hold anywhere':'Hold space'} until you break free.`,ev:'escape',n:1,real:'grab'},
  {t:'Now defend',p:`Stop the raider. ${touchy?'Block up close, Ankle from range, Dash to shove him out.':`${kl('J')} blocks, ${kl('K')} dives at the ankles, space dashes, ${kl('E')} switches player.`}`,ev:'end',f:e=>e.dpts>0,n:1,real:'def'}
 ]}
 /* first visit: three quick tasks on the mat, then a real match. Can be skipped at any time */
