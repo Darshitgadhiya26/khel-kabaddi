@@ -20,13 +20,39 @@ const TRO=[['win','First win','Win a match',50],['super','Super raider','Score 3
 const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const num=d=>Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5),back=(d,n)=>{const y=new Date(d);y.setDate(y.getDate()-n);return key(y)};
 const K=window.CAREER={d:fresh(),now:()=>new Date(),COST,NEED,NM,TRO,MATS,GIFT,PAY,FULL,lvl:1,MUL:[1,1.25,1.6,2.1],
- load(){let s=null;try{s=JSON.parse(SAVE.get('career'))}catch(e){}K.d=Object.assign(fresh(),s&&s.v===1?s:{});const d=K.d;
-  for(const k of['clubs','seas','sg','tro'])if(!d[k]||typeof d[k]!=='object'||Array.isArray(d[k]))d[k]={};if(!Array.isArray(d.stars))d.stars=[];if(!d.gift||typeof d.gift!=='object')d.gift={n:0,k:''};
+ parse(x){try{const s=JSON.parse(x);return s&&typeof s==='object'&&s.v===1?s:null}catch(e){return null}},
+ /* every part is checked on its own, so one damaged part never takes the rest with it. fix tells the player what was repaired */
+ load(raw=SAVE.get('career')){let s=K.parse(raw);const good=!!s,b=K.parse(SAVE.get('career.bak'));K.fix='';if(!s&&raw&&raw!=='null'){s=b;K.fix=b?'copy':'lost'}
+  K.d=Object.assign(fresh(),s||{});const d=K.d,int=(v,a,z,o)=>Number.isInteger(v)&&v>=a&&v<=z?v:o;
+  for(const k of['coins','fund','no','titles','best','wave','runs','streak','longest','xp','mat','played'])d[k]=Number.isFinite(d[k])?Math.max(0,d[k]):0;d.mat=int(d.mat,0,MATS.length-1,0);d.team=int(d.team,0,11,null);if(typeof d.last!=='string')d.last='';
+  for(const k of['clubs','seas','sg','tro'])if(!d[k]||typeof d[k]!=='object'||Array.isArray(d[k]))d[k]={};if(!Array.isArray(d.stars))d.stars=[];if(!d.gift||typeof d.gift!=='object'||!Number.isFinite(d.gift.n))d.gift={n:0,k:''};d.stars=d.stars.filter(i=>Number.isInteger(i)&&MARKET[i]);if(d.mis&&(typeof d.mis!=='object'||!Array.isArray(d.mis.n)||!Array.isArray(d.mis.done)))d.mis=null;if(d.wk&&(typeof d.wk!=='object'||!Array.isArray(d.wk.e)))delete d.wk;for(const i in d.clubs)if(!TEAMS[i])delete d.clubs[i];for(const k in d.sg)if(!K.okRec(d.sg[k]))d.sg[k]=rec();
   // older saves: shop upgrades (speed, breath, grip) become growth of the club they were bought for
   const o=d.lv;delete d.lv;delete d.day;if(Array.isArray(o)&&o.length===7&&o.some(l=>l.some(x=>x>0))){const c=K.club(d.team??0);o.forEach((l,i)=>[1,2,3].forEach(k=>c.g[i].l[k]=Math.max(c.g[i].l[k],l[k-1]|0)))}
   for(const i in d.clubs){const c=d.clubs[i],b=blank();if(c&&Array.isArray(c.lv)&&Array.isArray(c.xp)&&c.lv.length===7){c.lv.forEach((l,j)=>b.g[j]={l:l.map(x=>x|0),x:c.xp[j]||0,u:c.use&&c.use[j]||[0,0,0,0]});d.clubs[i]=b}
-   else if(!c||!Array.isArray(c.g)||c.g.length!==NP||c.g.some(r=>!r||!Array.isArray(r.l)||r.l.length!==4))d.clubs[i]=b;else{if(!okXi(c.xi))c.xi=[...XI];if(!c.sign)c.sign={}}}
-  if(d.no&&d.team!=null&&!K.club(d.team).no)K.club(d.team).no=d.no;d.no=0;return K},
+   else if(!c||!Array.isArray(c.g)||c.g.length!==NP||c.g.some(r=>!r||!Array.isArray(r.l)||r.l.length!==4))d.clubs[i]=b;else{if(!okXi(c.xi))c.xi=[...XI];if(!c.sign||typeof c.sign!=='object'||Array.isArray(c.sign))c.sign={};for(const k in c.sign)if(!ALL.includes(+k)||!MARKET[c.sign[k]])delete c.sign[k];c.g=c.g.map(r=>K.okRec(r)?r:rec());c.ch=K.num2(c.ch);c.cf=K.num2(c.cf);if(c.pos&&!K.okPos(c.pos,c.xi))delete c.pos;if(c.con&&(typeof c.con!=='object'||Object.entries(c.con).some(([k,x])=>!ALL.includes(+k)||!x||!x.p||typeof x.p.name!=='string'||!PRI[x.p.role]||['skl','dfn','spd','agi','pow'].some(a=>!Number.isFinite(x.p[a])))))c.con={};if(!Number.isInteger(c.no))c.no=0}}
+  if(d.no&&d.team!=null&&!K.club(d.team).no)K.club(d.team).no=d.no;d.no=0;
+  if(d.season&&!K.okSea(d.season)){const z=b&&b.season;d.season=null;if(z&&b.team===d.team&&K.okSea(z)){d.season=z;K.fix=K.fix||'season copy'}else K.fix=K.fix||'season'}
+  for(const i in d.seas)if(+i===d.team||!TEAMS[i]||!K.okSea(d.seas[i],+i))delete d.seas[i];
+  if(d.live&&(!d.season||typeof d.live!=='object'||typeof d.live.k!=='string'))delete d.live;
+  if(good&&!K.fix)SAVE.set('career.bak',raw);else if(K.fix)K.save();K.cut();return K},
+ okRec(r){return !!r&&[r.l,r.u].every(a=>Array.isArray(a)&&a.length===4&&a.every(Number.isFinite))&&Number.isFinite(r.x)},
+ /* a season is sound when its shape is right and the game can really read its table and its next match */
+ okSea(s,team=K.d.team){const id=v=>Number.isInteger(v)&&v>=0&&v<12,pr=m=>Array.isArray(m)&&id(m[0])&&id(m[1])&&m[0]!==m[1];
+  if(!s||typeof s!=='object'||!id(team)||!Number.isInteger(s.round)||s.round<0||!Number.isInteger(s.n)||!Array.isArray(s.fix)||s.fix.length<NR||s.round>s.fix.length||!s.fix.every(r=>Array.isArray(r)&&r.length===6&&r.every(pr))||!Array.isArray(s.tab)||s.tab.length!==12||!s.tab.every(r=>Array.isArray(r)&&r.length===6&&r.every(Number.isFinite)))return false;
+  if(!Array.isArray(s.res)||!s.res.every(r=>pr(r)&&Number.isFinite(r[2])&&Number.isFinite(r[3]))||!Array.isArray(s.form)||s.round===s.fix.length&&!s.po)return false;
+  if(s.v===2&&(!s.pl||!s.pl.r||!s.pl.t||Object.values(s.pl.r).concat(Object.values(s.pl.t)).some(v=>!Number.isFinite(v))||Object.keys(s.pl.r).concat(Object.keys(s.pl.t)).some(k=>!/^([0-9]|1[01]):([0-9]|1[01])$/.test(k))))return false;
+  if(s.up&&(typeof s.up!=='object'||Object.values(s.up).some(v=>!Number.isFinite(v)))||s.over&&(typeof s.over!=='object'||!id(s.over.champ)||!Number.isFinite(s.over.coins)||typeof s.over.reached!=='string'))return false;
+  if(s.auc&&(typeof s.auc!=='object'||!Array.isArray(s.auc.lots)))return false;
+  if(s.po&&(s.v===2?!Array.isArray(s.seed)||s.seed.length!==8||!s.seed.every(id)||!s.po.r||Object.values(s.po.r).some(r=>!pr(r)||!Number.isFinite(r[2])||!Number.isFinite(r[3])):!Array.isArray(s.po.sf)||!s.po.sf.every(pr)||s.po.stage==='final'&&!pr(s.po.final)))return false;
+  const was=[K.d.season,K.d.team];try{K.d.season=JSON.parse(JSON.stringify(s));K.d.team=team;K.table();K.leaders('r');K.leaders('t');const x=K.next();return !!s.over||!!x&&id(x.opp)}catch(e){return false}finally{[K.d.season,K.d.team]=was}},
+ /* ---- a season match that has begun has to be finished: leaving it is a loss ---- */
+ mkey(){const s=K.d.season,x=K.next();return x?s.n+':'+(!s.po?s.round:s.v===2?K.tie().k:s.po.stage):null},
+ begin(){const k=K.mkey(),l=K.d.live;K.d.live={k,on:0,cut:l&&l.k===k?l.cut|0:0,s:[0,0]};if(K.d.season)delete K.d.season.note;K.save()},
+ under(s){const l=K.d.live;if(l){l.on=1;if(s)l.s=[s[0],s[1]];K.save()}},
+ /* lost by at least seven, no match coins */
+ forfeit(s=[0,0],why='left'){if(!K.next()){delete K.d.live;return null}const q=[s[0]|0,Math.max(s[1]|0,(s[0]|0)+7)];let o;K.ff=true;try{o=K.record(q,-1,null)}finally{K.ff=false}delete K.d.live;K.d.season.note={w:why,s:q};K.save();return o},
+ /* the page was closed or the phone died in the middle. Once is bad luck and the match is played again; the second time it is lost */
+ cut(){const l=K.d.live;if(!l)return;if(l.k!==K.mkey()){delete K.d.live;K.save();return}if(!l.on)return;l.on=0;l.cut=(l.cut|0)+1;if(l.cut>1)K.forfeit(l.s,'cut2');else{K.d.season.note={w:'cut',s:l.s};K.save()}},
  save(){return SAVE.set('career',JSON.stringify(K.d))},
  /* half of what you win goes into the training fund, the rest is yours to spend */
  earn(n){n=Math.max(0,Math.round(n));K.d.coins+=n;K.d.fund=Math.min(K.d.coins,(K.d.fund||0)+n/2);K.save();return n},
@@ -117,8 +143,8 @@ const K=window.CAREER={d:fresh(),now:()=>new Date(),COST,NEED,NM,TRO,MATS,GIFT,P
   if(s.po){const m=s.po.stage==='final'?s.po.final:s.po.sf.find(x=>x.includes(me));return{opp:m[0]===me?m[1]:m[0],title:s.po.stage==='final'?'Season final':'Semi-final',level:K.lvl,ko:true}}
   const m=s.fix[s.round].find(x=>x.includes(me));return{opp:m[0]===me?m[1]:m[0],title:`Round ${s.round+1} of ${s.fix.length}`,level:K.lvl,ko:false}},
  /* put in the player's result, play out the rest of the round, and pay out */
- record(sc,won,men){
-  const s=K.d.season,x=K.next(),me=K.d.team,w=won||Math.sign(sc[0]-sc[1]),out={coins:Math.round(((w>0?120:w?40:70)+sc[0]*2)*K.MUL[K.lvl]),w,news:[]};
+ record(sc,won,men){delete K.d.live;
+  const s=K.d.season,x=K.next(),me=K.d.team,w=won||Math.sign(sc[0]-sc[1]),out={coins:K.ff?0:Math.round(((w>0?120:w?40:70)+sc[0]*2)*K.MUL[K.lvl]),w,news:[]};
   if(s.v===2)return K.record2(sc,w,x,out,men);
   if(!s.po){const res=s.fix[s.round].map(([a,b])=>{const q=a===me?[...sc]:b===me?[sc[1],sc[0]]:K.sim(a,b);K.put(a,b,q);return[a,b,...q]});s.res=res;s.form.push(w>0?'W':w?'L':'T');s.round++;
    if(s.round>=NR){const t=K.table().slice(0,4).map(r=>r.id);s.po={stage:'sf',sf:[[t[0],t[3]],[t[1],t[2]]],final:null};s.seed=t;if(!t.includes(me)){out.coins+=K.close(null).coins}}}

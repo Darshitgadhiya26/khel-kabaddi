@@ -26,5 +26,9 @@ const CG=window.CG={env:'none',device:null,locale:'en',muted:false,onMute:null,a
 /* progress: saved to the player's CrazyGames account when there is one, otherwise in this browser */
 window.SAVE={
  get(k){k='dum.'+k;if(CG.ok()){try{const v=sdk().data.getItem(k);if(v!=null)return v}catch(e){}}try{return localStorage.getItem(k)}catch(e){return null}},
- set(k,v){k='dum.'+k;if(CG.ok()){try{sdk().data.setItem(k,v);return true}catch(e){}}try{localStorage.setItem(k,v);return true}catch(e){return false}}};
+ set(k,v){k='dum.'+k;if(CG.ok()){try{sdk().data.setItem(k,v);return true}catch(e){}}const put=()=>{localStorage.setItem(k,v);if(SAVE.full&&k==='dum.career'){SAVE.full=false}return true};
+  try{return put()}catch(e){}
+  // no room left: the safety copy goes first, the progress itself matters more
+  if(k!=='dum.career.bak')try{localStorage.removeItem('dum.career.bak');return put()}catch(e){if(!SAVE.full){SAVE.full=true;try{SAVE.onFull&&SAVE.onFull()}catch(x){}}}
+  return false}};
 })();
