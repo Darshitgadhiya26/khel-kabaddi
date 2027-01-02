@@ -95,8 +95,8 @@ const four=p=>[craft(p),p.spd,p.agi,p.pow],raidR=p=>p.skl*.4+p.spd*.2+p.agi*.2+p
 const esc=p=>cl((p.pow*.5+p.skl*.32+p.agi*.18-.58)/.34,0,1),grade=e=>e>=.7?0:e>=.45?1:e>=.22?2:3;
 
 /* a man and his match record. He keeps these when he is swapped for someone on the bench */
-const MAN=['name','num','role','star','sn','sq','base','skl','dfn','spd','agi','pow','fit','cf','bad','pid','use','raidPts','tackPts','raids','tacks','tal'];
-const man=b=>{const g={skl:b.skl,dfn:b.dfn??b.pow,spd:b.spd,agi:b.agi??b.spd,pow:b.pow};return{name:b.name,num:b.num,role:b.role,star:b.star||null,sn:b.sn||'',sq:b.i??0,base:g,...g,fit:1,cf:b.cf||0,bad:0,pid:b.pid??'',use:[0,0,0,0],raidPts:0,tackPts:0,raids:0,tacks:0,tal:{m:0,b:0,d:0,s:0,x:0,t:0}}};
+const MAN=['lk','name','num','role','star','sn','sq','base','skl','dfn','spd','agi','pow','fit','cf','bad','pid','top','hurt','use','raidPts','tackPts','raids','tacks','tal'];
+const man=b=>{const g={skl:b.skl,dfn:b.dfn??b.pow,spd:b.spd,agi:b.agi??b.spd,pow:b.pow};return{lk:b.lk||null,name:b.name,num:b.num,role:b.role,star:b.star||null,sn:b.sn||'',sq:b.i??0,base:g,...g,fit:b.fit0??1,top:b.fit0??1,hurt:0,cf:b.cf||0,bad:0,pid:b.pid??'',use:[0,0,0,0],raidPts:0,tackPts:0,raids:0,tacks:0,tal:{m:0,n:0,b:0,d:0,s:0,x:0,t:0}}};
 /* tired legs: a man at zero energy plays at 84% of his ratings. Confidence (-1 to 1) is worth up to 4% either way */
 const tire=p=>{const f=(.84+.16*p.fit)*(1+.04*p.cf);for(const k in p.base)p[k]=p.base[k]*f};
 class Match{
@@ -160,7 +160,7 @@ class Match{
  dStar(t){const r=this.raider,L=this.P.filter(p=>p.team===t&&p.on&&p.star&&!STAR[p.star].raid);return L.sort((a,b)=>hyp(a.x-r.x,a.z-r.z)-hyp(b.x-r.x,b.z-r.z))[0]||null}
  /* ---- energy, substitutions and timeouts ---- */
  men(t){return[...this.P.filter(p=>p.team===t),...this.bench[t]]}
- rest(v,t){this.P.concat(this.bench[0],this.bench[1]).forEach(p=>{if(t==null||p.team===t||this.bench[t].includes(p))p.fit=Math.min(1,p.fit+v)})}
+ rest(v,t){this.P.concat(this.bench[0],this.bench[1]).forEach(p=>{if(t==null||p.team===t||this.bench[t].includes(p))p.fit=Math.min(p.top,p.fit+v)})}
  /* success lifts a man, one bad raid hardly hurts him, a run of them does. It drifts back to normal by itself */
  heart(ev){const T=ev.tacklers,r=ev.raider,up=(p,v)=>{p.bad=0;this.mood(p,v)},dn=(p,v)=>{p.bad++;this.mood(p,-v*Math.min(3,p.bad))};
   for(const p of this.P)p.cf*=.985;for(const b of this.bench)for(const p of b)p.cf*=.96;
@@ -174,7 +174,7 @@ class Match{
   this.mates={lead:MATE.lead+.12*c,team:MATE.team+.4*c,read:MATE.read+.25*c,learn:MATE.learn+.4*c}}
  side7(ev){if(this.fixing||!this.teams[0].pairs)return;const add=(a,b,v)=>{if(!a.pid||!b.pid)return;const k=a.pid<b.pid?a.pid+'|'+b.pid:b.pid+'|'+a.pid;this.tog[k]=(this.tog[k]||0)+v};
   const D=this.P.filter(p=>p.team===0);for(let i=0;i<7;i++)for(let j=i+1;j<7;j++)add(D[i],D[j],1);const T=ev.tacklers;if(ev.out&&T.length>1&&T[0].team===0)for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++)add(T[i],T[j],3);this.togN++}
- effort(ev){this.heart(ev);this.side7(ev);const T=ev.tacklers;this.P.forEach(p=>{let c=p===ev.raider?.115+(T.length?.045:0):T.includes(p)?.065:p.on&&p.team!==ev.team?.02:p.on?.003:-.03;p.fit=cl(p.fit-c,0,1)});this.bench.forEach(b=>b.forEach(p=>p.fit=Math.min(1,p.fit+.03)));this.P.forEach(tire)}
+ effort(ev){this.heart(ev);this.side7(ev);const T=ev.tacklers;this.P.forEach(p=>{let c=p===ev.raider?.115+(T.length?.045:0):T.includes(p)?.065:p.on&&p.team!==ev.team?.02:p.on?.003:-.03;p.fit=cl(p.fit-c,0,p.top)});this.bench.forEach(b=>b.forEach(p=>p.fit=Math.min(p.top,p.fit+.03)));this.P.forEach(tire)}
  canSub(t){return this.subs[t]>0&&/^(pre|half|timeout|walk|toss)$/.test(this.phase)&&!this.o.train&&!this.o.endless}
  sub(t,slot,k){const p=this.P[t*7+slot],b=this.bench[t][k];if(!p||!b||p.susp||!this.canSub(t))return false;for(const f of MAN){const v=p[f];p[f]=b[f];b[f]=v}tire(p);this.bondUp();this.subs[t]--;this.made[t]++;
   let was=null;if(p.on&&this.phase!=='half'){was={x:p.x,z:p.z,yaw:p.yaw};p.bk=-1;p.x=-SEAT.x-.1;p.z=this.side(t)*(SEAT.z+k*SEAT.gap);p.vx=p.vz=0;p.yaw=-Math.PI/2}
@@ -606,7 +606,7 @@ class Match{
   if(!out&&ev.pts)r.use[1]+=.8;const b4=r.raidPts;r.raidPts+=ev.pts;ev.super10=b4<10&&r.raidPts>=10;ev.high5=T[0]&&T[0].tackPts>=5&&T[0].tackPts-ev.dpts<5;
   // for the team performance page: m = he was on the mat, b = bonus points, d = times out while defending (touched or over the line),
   // s = super raids, x = times out as the raider, t = super tackles
-  this.P.forEach(p=>p.tal.m=1);if(this.bonus)r.tal.b++;if(ev.superRaid)r.tal.s++;if(ev.out)r.tal.x++;if(ev.superTackle)T[0].tal.t++;(ev.out?[]:this.touches).concat(this.lo).forEach(p=>{if(p.team===o)p.tal.d++});
+  this.P.forEach(p=>{p.tal.m=1;p.tal.n++});if(this.bonus)r.tal.b++;if(ev.superRaid)r.tal.s++;if(ev.out)r.tal.x++;if(ev.superTackle)T[0].tal.t++;(ev.out?[]:this.touches).concat(this.lo).forEach(p=>{if(p.team===o)p.tal.d++});
   const Q=this.so?this.so.s:this.score;Q[t]+=ev.pts;Q[o]+=ev.dpts;if(this.so&&!this.golden)this.so.log[t].push(ev.pts?ev.pts:-ev.dpts);
   this.empty[t]=ev.pts||ev.dpts?0:this.empty[t]+(why==='foul'?0:1);
   if(!this.so)for(const q of[0,1])if(!this.active(q).length){ev.allout=q;this.score[1-q]+=2;S[1-q].allout++;this.outq[q]=[];this.P.forEach(p=>{if(p.team===q&&!p.on&&!p.susp){if(ev.touches.includes(p)||p===r)p.on=true;else this.offBench(p)}});ev.back=true}

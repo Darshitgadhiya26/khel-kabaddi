@@ -13,6 +13,9 @@ A 3D kabaddi game that runs in the browser, on phones and computers.
 - 12 clubs with 12 players each, a captain, substitutions and timeouts. You can also create your own club
 - Season with a player auction, play-ins, playoffs and awards. Knockout cup, Endless raid and daily missions
 - Team performance: matches, raid, bonus and defence points, times out and super raids for every player in a season or cup
+- Club records over all seasons, a coach goal with coins before each season match, tired players and injuries
+- Player looks: hair, beard, skin, height and headband for every player
+- A village ground with a mud court, next to the city stadiums
 - Three defence plans, a corner trap lesson, derby matches and a trophy ceremony
 - A progress code to move your save to another phone
 - Challenge links and share cards

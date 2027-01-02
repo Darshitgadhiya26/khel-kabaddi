@@ -128,7 +128,7 @@ THREE.ColorManagement.legacyMode=false;
 const lum=c=>{const n=parseInt(c.slice(1),16);return((n>>16)*.3+(n>>8&255)*.59+(n&255)*.11)/255};
 function paint(tm,p,seed){
  const c=document.createElement('canvas');c.width=1024;c.height=512;const g=c.getContext('2d'),S=512/1.9,r=(n=>()=>(n=(n*16807)%2147483647)/2147483647)(seed*7919+17);
- const A=tm.a,B=tm.b,skin=SK[Math.floor(r()*SK.length)],hair='#17100d',ink=Math.abs(lum(A)-lum(B))>.18?B:lum(A)>.4?'#1a1212':'#ffffff';
+ const A=tm.a,B=tm.b,sk0=Math.floor(r()*SK.length),skin=SK[own(p,2)??sk0],hair='#17100d',ink=Math.abs(lum(A)-lum(B))>.18?B:lum(A)>.4?'#1a1212':'#ffffff';
  for(let f=0;f<2;f++){g.save();g.beginPath();g.rect(f*512,0,512,512);g.clip();
   const X=x=>f*512+256+x*S,Y=y=>512-y*S,R=(x,y,w,h,q)=>{g.fillStyle=q;g.fillRect(X(x),Y(y+h),w*S,h*S)};
   R(-.95,0,1.9,1.9,skin);
@@ -174,7 +174,10 @@ function pattern(k,g,X,Y,R,A,B,S,f){if(!k)return;g.save();g.beginPath();g.rect(X
  g.restore()}
 /* how each head looks: hair style, beard, skin, headband. The star always stands out */
 const HAIR=[[.0035,.011,.003,.0022,0,0],[.005,.017,.016,.002,0,0],[.011,.02,.004,.0085,0,0],[.0006,.0006,0,0,0,0],[.0015,.013,.004,.001,0,.034],[.0012,.006,.004,.0015,.024,0],[.012,.017,.002,.003,0,0]];
-function looks(tm,p){if(p.coach)return{hair:[0,5,0,1,3,0,5,0,1,0,5,0][tm.id%12],beard:[2,0,4,2,1,2,0,4,2,0,1,2][tm.id%12],band:false,star:false,tilak:tm.id%3===0};const s=tm.id*7+p.i+1,h=(s*2654435761>>>0)%997,st=!!p.star;return{hair:st?[1,5,4,2,1,5,4,1,2,5,4,1][tm.id%12]:[0,1,0,2,3,0,6,1,0,5][h%10],beard:st?[2,0,4,2,1,0,1,2,0,4,1,2][tm.id%12]:[0,1,3,2,1,4,0,1,3,1,2][(h>>3)%11],band:st||h%7===2,star:st,tilak:h%5===1}}
+/* the look a player was given in the editor goes before the one he was born with. part: 0 hair, 1 beard, 2 skin, 3 height, 4 headband */
+const own=(p,k)=>p.lk&&p.lk[k]>=0?p.lk[k]:null,TALL=[.945,.975,1.003,1.035,1.065];
+function looks(tm,p){const o=born(tm,p);if(p.lk){const q=own(p,4);o.hair=own(p,0)??o.hair;o.beard=own(p,1)??o.beard;if(q!=null){o.band=q>0;o.bq=q}}return o}
+function born(tm,p){if(p.coach)return{hair:[0,5,0,1,3,0,5,0,1,0,5,0][tm.id%12],beard:[2,0,4,2,1,2,0,4,2,0,1,2][tm.id%12],band:false,star:false,tilak:tm.id%3===0};const s=tm.id*7+p.i+1,h=(s*2654435761>>>0)%997,st=!!p.star;return{hair:st?[1,5,4,2,1,5,4,1,2,5,4,1][tm.id%12]:[0,1,0,2,3,0,6,1,0,5][h%10],beard:st?[2,0,4,2,1,0,1,2,0,4,1,2][tm.id%12]:[0,1,3,2,1,4,0,1,3,1,2][(h>>3)%11],band:st||h%7===2,star:st,tilak:h%5===1}}
 function face(tm,p,skin){
  const c=document.createElement('canvas');c.width=768;c.height=576;const g=c.getContext('2d'),K=384/.22,X=x=>192+x*K,Y=y=>576-(y-1.47)*K,L=looks(tm,p),hair=p.coach?'#4a4340':'#140d0a',dk=mix(skin,'#2a100a',.5),lt=mix(skin,'#ffe0c0',.22);
  g.fillStyle=skin;g.fillRect(0,0,768,576);
@@ -407,7 +410,7 @@ class Figure{
   this.root=new THREE.Group();this.root.add(this.mesh);this.cur=new Float32Array(stand);this.ph=Math.random()*6;this.gy=.95;this.sc=1;this.qh=new Q();this.qc=new Q();this.qn=new Q();this.D=new Float32Array(24);this.J=new Float32Array(39);
   this.im=[0,0,0,0,0,0];this.air=0;this.vel=new Float32Array(N);this.k0=new Float32Array(stand);this.gu=0;this.guT=1;this.gu0=0;this.ik=1;this.ikT=1;this.ua=0;this.upT=0;this.mv=0;this.lx=this.lz=0;this.ax=this.az=0;this.run=0;this.phs=Math.random();this.foot=[0,1].map(()=>({x:0,y:0,z:0,lock:false,ox:0,oz:0,st:-1,sx:0,sz:0,p:0}));this.fin={h:new Q(),c:new Q(),n:new Q(),D:new Float32Array(24),g:.95,x:0,z:0};this.xf=null;
  }
- dress(tm,p,small){const u=this.mesh.material.userData.u;if(u.kit.value)u.kit.value.dispose();if(u.face.value)u.face.value.dispose();const kt=u.kit.value=paint(tm,p,tm.id*7+p.i+1),L=looks(tm,p),H=HAIR[L.hair];u.face.value=face(tm,p,kt.skin);u.suit.value=p.coach?1:0;u.grey.value=p.coach?.45+(tm.id*5%4)*.17:0;u.hv.value.set(H[0],H[1],H[2],H[3]);u.hw.value.set(H[4],H[5],[1,5,0,0,4][L.beard]?(L.beard===0?2:L.beard===1?1:4):0,[.0065,.0006,0,0,.006][L.beard]);if(small)for(const k of['kit','face']){const t=u[k].value,o=t.image,c=document.createElement('canvas');c.width=o.width/2;c.height=o.height/2;c.getContext('2d').drawImage(o,0,0,c.width,c.height);t.image=c;t.needsUpdate=true}const bc=new THREE.Color(L.star?'#f7c431':tm.a);u.band.value.set(bc.r,bc.g,bc.b,L.band?1:0);u.bandB.value.set(L.star?tm.a:tm.b);this.bones[4].scale.setScalar(1.1);this.sc=.965+((tm.id*3+p.i*5)%7)*.012;const w=.97+p.pow*.09;this.root.scale.set(this.sc*w,this.sc,this.sc*w)}
+ dress(tm,p,small){const u=this.mesh.material.userData.u;if(u.kit.value)u.kit.value.dispose();if(u.face.value)u.face.value.dispose();const kt=u.kit.value=paint(tm,p,tm.id*7+p.i+1),L=looks(tm,p),H=HAIR[L.hair];u.face.value=face(tm,p,kt.skin);u.suit.value=p.coach?1:0;u.grey.value=p.coach?.45+(tm.id*5%4)*.17:0;u.hv.value.set(H[0],H[1],H[2],H[3]);u.hw.value.set(H[4],H[5],[1,5,0,0,4][L.beard]?(L.beard===0?2:L.beard===1?1:4):0,[.0065,.0006,0,0,.006][L.beard]);if(small)for(const k of['kit','face']){const t=u[k].value,o=t.image,c=document.createElement('canvas');c.width=o.width/2;c.height=o.height/2;c.getContext('2d').drawImage(o,0,0,c.width,c.height);t.image=c;t.needsUpdate=true}const bc=new THREE.Color(L.bq?[tm.a,tm.a,tm.b,'#f6f1ea','#f7c431','#17131a'][L.bq]:L.star?'#f7c431':tm.a);u.band.value.set(bc.r,bc.g,bc.b,L.band?1:0);u.bandB.value.set(L.bq?[0,tm.b,tm.a,tm.a,tm.a,'#f6f1ea'][L.bq]:L.star?tm.a:tm.b);this.bones[4].scale.setScalar(1.1);this.sc=own(p,3)!=null?TALL[own(p,3)]:.965+((tm.id*3+p.i*5)%7)*.012;const w=.97+p.pow*.09;this.root.scale.set(this.sc*w,this.sc,this.sc*w)}
  /* remember the pose on screen and ease out of it over T seconds */
  fade(T){const f=this.fin;this.xf={h:f.h.clone(),c:f.c.clone(),n:f.n.clone(),D:new Float32Array(f.D),g:f.g,t:0,T}}
  update(p,m,time,dt,snap){
@@ -545,5 +548,6 @@ class Figure{
  seen(v,dt,cut){const b=v?1:0,a=this.fd??b;this.fd=cut?b:a<b?Math.min(b,a+dt*5):Math.max(b,a-dt*6);const on=this.fd>0,F=on&&this.fd<1,M=this.mesh.material;this.root.visible=on;M.userData.u.fd.value=this.fd;if(F!==!!this.fq){this.fq=F;if(F)M.defines.FADE='';else delete M.defines.FADE;M.needsUpdate=true}}
  glow(r,g,b){this.mesh.material.userData.u.glow.value.setRGB(r,g,b)}
 }
-window.FIG={folds:v=>{FIG_FOLDS=v},sculpt,Figure,POSE,lum,mix};
+const skinOf=(tm,p)=>own(p,2)??Math.floor((((tm.id*7+p.i+1)*7919+17)*16807%2147483647)/2147483647*SK.length),tallOf=(tm,p)=>{const s=.965+((tm.id*3+p.i*5)%7)*.012;return own(p,3)??TALL.reduce((b,v,i)=>Math.abs(v-s)<Math.abs(TALL[b]-s)?i:b,0)};
+window.FIG={SK,born,skinOf,tallOf,folds:v=>{FIG_FOLDS=v},sculpt,Figure,POSE,lum,mix};
 })();
