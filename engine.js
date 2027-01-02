@@ -95,8 +95,8 @@ const four=p=>[craft(p),p.spd,p.agi,p.pow],raidR=p=>p.skl*.4+p.spd*.2+p.agi*.2+p
 const esc=p=>cl((p.pow*.5+p.skl*.32+p.agi*.18-.58)/.34,0,1),grade=e=>e>=.7?0:e>=.45?1:e>=.22?2:3;
 
 /* a man and his match record. He keeps these when he is swapped for someone on the bench */
-const MAN=['name','num','role','star','sn','sq','base','skl','dfn','spd','agi','pow','fit','cf','bad','pid','use','raidPts','tackPts','raids','tacks'];
-const man=b=>{const g={skl:b.skl,dfn:b.dfn??b.pow,spd:b.spd,agi:b.agi??b.spd,pow:b.pow};return{name:b.name,num:b.num,role:b.role,star:b.star||null,sn:b.sn||'',sq:b.i??0,base:g,...g,fit:1,cf:b.cf||0,bad:0,pid:b.pid??'',use:[0,0,0,0],raidPts:0,tackPts:0,raids:0,tacks:0}};
+const MAN=['name','num','role','star','sn','sq','base','skl','dfn','spd','agi','pow','fit','cf','bad','pid','use','raidPts','tackPts','raids','tacks','tal'];
+const man=b=>{const g={skl:b.skl,dfn:b.dfn??b.pow,spd:b.spd,agi:b.agi??b.spd,pow:b.pow};return{name:b.name,num:b.num,role:b.role,star:b.star||null,sn:b.sn||'',sq:b.i??0,base:g,...g,fit:1,cf:b.cf||0,bad:0,pid:b.pid??'',use:[0,0,0,0],raidPts:0,tackPts:0,raids:0,tacks:0,tal:{m:0,b:0,d:0,s:0,x:0,t:0}}};
 /* tired legs: a man at zero energy plays at 84% of his ratings. Confidence (-1 to 1) is worth up to 4% either way */
 const tire=p=>{const f=(.84+.16*p.fit)*(1+.04*p.cf);for(const k in p.base)p[k]=p.base[k]*f};
 class Match{
@@ -604,6 +604,9 @@ class Match{
   }
   if(ev.pts)S[t].good++;if(out&&T.length)this.spot('tackle',r.x,r.z);if(this.bonus)S[t].bonus++;if(ev.superRaid)S[t].superRaid++;if(ev.superTackle)S[o].superTackle++;
   if(!out&&ev.pts)r.use[1]+=.8;const b4=r.raidPts;r.raidPts+=ev.pts;ev.super10=b4<10&&r.raidPts>=10;ev.high5=T[0]&&T[0].tackPts>=5&&T[0].tackPts-ev.dpts<5;
+  // for the team performance page: m = he was on the mat, b = bonus points, d = times out while defending (touched or over the line),
+  // s = super raids, x = times out as the raider, t = super tackles
+  this.P.forEach(p=>p.tal.m=1);if(this.bonus)r.tal.b++;if(ev.superRaid)r.tal.s++;if(ev.out)r.tal.x++;if(ev.superTackle)T[0].tal.t++;(ev.out?[]:this.touches).concat(this.lo).forEach(p=>{if(p.team===o)p.tal.d++});
   const Q=this.so?this.so.s:this.score;Q[t]+=ev.pts;Q[o]+=ev.dpts;if(this.so&&!this.golden)this.so.log[t].push(ev.pts?ev.pts:-ev.dpts);
   this.empty[t]=ev.pts||ev.dpts?0:this.empty[t]+(why==='foul'?0:1);
   if(!this.so)for(const q of[0,1])if(!this.active(q).length){ev.allout=q;this.score[1-q]+=2;S[1-q].allout++;this.outq[q]=[];this.P.forEach(p=>{if(p.team===q&&!p.on&&!p.susp){if(ev.touches.includes(p)||p===r)p.on=true;else this.offBench(p)}});ev.back=true}
@@ -625,7 +628,7 @@ class Match{
   // no close call, but the player can still ask
   if(this.rv[0]>0){if(t===0){if(miss)ev.may={t:0,kind:'touch',p:miss,wrong:false,give:false}}else if(own.length)ev.may={t:0,kind:'touch',p:[...own].sort((a,b)=>(a.mg??9)-(b.mg??9))[0],wrong:false,give:true};else if(this.bonus)ev.may={t:0,kind:'bonus',wrong:false,give:true}}
   return null}
- freeze(ev){const cp=o=>JSON.parse(JSON.stringify(o));return{ev,out:ev.out,why:ev.why,touches:[...this.touches],bonus:this.bonus,score:[...this.score],stat:cp(this.stat),empty:[...this.empty],pw:[...this.pw],outq:this.outq.map(q=>[...q]),lastLead:this.lastLead,log:this.log.length,spots:this.spots.length,P:this.P.map(p=>({p,on:p.on,x:p.x,z:p.z,st:p.st,raidPts:p.raidPts,tackPts:p.tackPts,tacks:p.tacks,use:[...p.use],fit:p.fit,cf:p.cf,bad:p.bad,miss:p.miss,susp:p.susp})),B:this.bench.map(b=>b.map(p=>p.fit))}}
+ freeze(ev){const cp=o=>JSON.parse(JSON.stringify(o));return{ev,out:ev.out,why:ev.why,touches:[...this.touches],bonus:this.bonus,score:[...this.score],stat:cp(this.stat),empty:[...this.empty],pw:[...this.pw],outq:this.outq.map(q=>[...q]),lastLead:this.lastLead,log:this.log.length,spots:this.spots.length,P:this.P.map(p=>({p,on:p.on,x:p.x,z:p.z,st:p.st,raidPts:p.raidPts,tackPts:p.tackPts,tacks:p.tacks,tal:{...p.tal},use:[...p.use],fit:p.fit,cf:p.cf,bad:p.bad,miss:p.miss,susp:p.susp})),B:this.bench.map(b=>b.map(p=>p.fit))}}
  /* the player may question any decision that went against him, not only the close ones */
  askReview(){const s=this.snap;if(this.phase!=='post'||!s||s.ev.call||!s.ev.may||this.rv[0]<1)return null;s.ev.call=s.ev.may;return s.ev}
  /* the review is over: true if the decision was changed. A right review is kept for later */

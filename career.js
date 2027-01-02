@@ -143,7 +143,7 @@ const K=window.CAREER={d:fresh(),now:()=>new Date(),COST,NEED,NM,TRO,MATS,GIFT,P
   if(s.po){const m=s.po.stage==='final'?s.po.final:s.po.sf.find(x=>x.includes(me));return{opp:m[0]===me?m[1]:m[0],title:s.po.stage==='final'?'Season final':'Semi-final',level:K.lvl,ko:true}}
   const m=s.fix[s.round].find(x=>x.includes(me));return{opp:m[0]===me?m[1]:m[0],title:`Round ${s.round+1} of ${s.fix.length}`,level:K.lvl,ko:false}},
  /* put in the player's result, play out the rest of the round, and pay out */
- record(sc,won,men){delete K.d.live;
+ record(sc,won,men){delete K.d.live;if(men)K.book(K.perf(),men);
   const s=K.d.season,x=K.next(),me=K.d.team,w=won||Math.sign(sc[0]-sc[1]),out={coins:K.ff?0:Math.round(((w>0?120:w?40:70)+sc[0]*2)*K.MUL[K.lvl]),w,news:[]};
   if(s.v===2)return K.record2(sc,w,x,out,men);
   if(!s.po){const res=s.fix[s.round].map(([a,b])=>{const q=a===me?[...sc]:b===me?[sc[1],sc[0]]:K.sim(a,b);K.put(a,b,q);return[a,b,...q]});s.res=res;s.form.push(w>0?'W':w?'L':'T');s.round++;
@@ -161,6 +161,12 @@ const K=window.CAREER={d:fresh(),now:()=>new Date(),COST,NEED,NM,TRO,MATS,GIFT,P
  /* share a simulated club's points among its players, for the season awards */
  share(id,pts){const s=K.d.season;if(!s.pl||id===K.d.team)return;const S=TEAMS[id].squad.slice(0,7),add=(o,i,v)=>{const k=id+':'+i;s.pl[o][k]=(s.pl[o][k]||0)+v},pull=(o,n,f)=>{const w=S.map(p=>Math.pow(f(p),7)),t=w.reduce((a,b)=>a+b,0);while(n-->0){let q=R()*t,i=0;while(i<6&&(q-=w[i])>0)i++;add(o,i,1)}};
   pull('r',Math.round(pts*(.56+R()*.08)),p=>KE.raidR(p)*(p.role==='raider'?1.2:1));pull('t',Math.round(pts*(.24+R()*.06)),p=>KE.defR(p)*(p.role==='raider'?.85:1))},
+ /* ---- what every man of your team has done in a tournament: {m: matches counted, from: first match counted, p: {man: {n name, u number, c counts, h points match by match}}}
+    c = matches, raids, raid points, bonus points, defence points, tackles, times out in defence, super raids, times out as raider, super tackles */
+ book(ps,men){if(!men.some(p=>p.id&&p.c&&p.c.m))return;ps.m++;for(const p of men){if(!p.id||!p.c||!p.c.m)continue;const q=ps.p[p.id]||(ps.p[p.id]={n:'',u:0,c:Array(10).fill(0),h:[]});q.n=p.n;q.u=p.u;[1,p.rd,p.r,p.c.b,p.k,p.tk,p.c.d,p.c.s,p.c.x,p.c.t].forEach((v,i)=>q.c[i]+=v||0);q.h.push([p.r||0,p.k||0]);if(q.h.length>30)q.h.shift()}},
+ /* the numbers of this season. One that began before they were counted keeps the raid and defence points it already knew */
+ perf(s=K.d.season){if(!s)return null;if(!K.okPs(s.ps)){const P=s.ps={m:0,from:s.form.length+1,p:{}};if(s.pl&&s.form.length)for(const[k,i]of[['r',2],['t',4]])for(const key in s.pl[k]){const[t,j]=key.split(':').map(Number);if(t!==K.d.team)continue;const o=K.squad(TEAMS[t]).squad[j],id=K.pid(t,j);if(!o)continue;(P.p[id]||(P.p[id]={n:o.name,u:o.num,c:Array(10).fill(0),h:[]})).c[i]+=s.pl[k][key]}}return s.ps},
+ okPs(s){return !!s&&typeof s==='object'&&Number.isInteger(s.m)&&s.m>=0&&Number.isInteger(s.from)&&!!s.p&&typeof s.p==='object'&&!Array.isArray(s.p)&&Object.values(s.p).every(q=>q&&typeof q.n==='string'&&Number.isFinite(q.u)&&Array.isArray(q.c)&&q.c.length===10&&q.c.every(v=>Number.isFinite(v)&&v>=0)&&Array.isArray(q.h)&&q.h.every(h=>Array.isArray(h)&&h.length===2&&h.every(Number.isFinite)))},
  count(men){const s=K.d.season;if(!s.pl||!men)return;for(const p of men){const k=p.t+':'+p.sq;if(p.r)s.pl.r[k]=(s.pl.r[k]||0)+p.r;if(p.k)s.pl.t[k]=(s.pl.t[k]||0)+p.k}},
  /* the best raiders or tacklers of the season so far: o = 'r' or 't' */
  leaders(o,n=5){const s=K.d.season;if(!s||!s.pl)return[];return Object.entries(s.pl[o]).map(([k,v])=>{const[t,i]=k.split(':').map(Number),T=TEAMS[t],p=(t===K.d.team?K.squad(T):T).squad[i];return{t,i,v,name:p?p.name:'',num:p?p.num:0}}).filter(x=>x.name).sort((a,b)=>b.v-a.v||a.t-b.t).slice(0,n)},
